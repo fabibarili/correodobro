@@ -147,6 +147,11 @@
     border:3px solid #2f7de1;max-width:150px;text-align:center;box-shadow:3px 3px 0 rgba(0,0,0,.25);
     transform:translate(-50%,-100%) scale(.6);transform-origin:50% 100%;opacity:0;transition:opacity .15s,transform .15s}
   #gbubble.show{opacity:1;transform:translate(-50%,-100%) scale(1)}
+  .pop{position:absolute;left:0;top:0;pointer-events:none;font-family:"Arial Black",Arial,sans-serif;font-size:20px;
+    color:#ffc61a;text-shadow:0 3px 0 #1f1a14,0 0 10px rgba(255,198,26,.6);white-space:nowrap;
+    animation:pop .9s cubic-bezier(.2,1.4,.4,1) forwards}
+  @keyframes pop{0%{transform:translate(-50%,0) scale(.4);opacity:0}20%{transform:translate(-50%,-18px) scale(1.25);opacity:1}
+    70%{opacity:1}100%{transform:translate(-50%,-60px) scale(1);opacity:0}}
   #gbubble:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;
     border-top-color:#2f7de1;border-bottom:0}
   /* loading: favo que enche de mel enquanto arte, fontes e 3D ficam prontos */
@@ -565,6 +570,16 @@ function makeBikeGroup() { // ciclistas em fila na ciclovia (no lugar dos carrin
   g.userData = { len: len - 0.15, limbs, wheels };
   return g;
 }
+function makeRunnerGroup() { // 1 a 3 pessoas correndo juntas na pista
+  const g = new THREE.Group(), limbs = [], n = 1 + ri(3), sp = 0.75;
+  const len = n * sp; let x = len / 2 - sp / 2;
+  for (let i = 0; i < n; i++) {
+    const r = makeRunner(limbs, Math.random() * 6);
+    r.position.set(x + rnd(-0.08, 0.08), 0, rnd(-0.12, 0.12)); g.add(r); x -= sp;
+  }
+  g.userData = { len: len - 0.1, limbs, wheels: [] };            // wheels vazio: liga a animação das pernas
+  return g;
+}
 function asphalt(g) { // pista que imita asfalto
   ground(g, 0x3b3d42, 0x2d2f33);
   for (let k = 0; k < 40; k++) { const hh = 0.008 + k * 0.0002; box(g, 0.07, hh, 0.07, Math.random() < .5 ? 0x4a4c52 : 0x313337, rnd(-4.4, 4.4), hh / 2, rnd(-0.42, 0.42), false); }
@@ -634,8 +649,79 @@ function makeRolledMats(g, x) { // colchonetes enrolados
   const pts = [[-0.2, 0.12], [0.2, 0.12], [0, 0.32]];
   pts.forEach(([dz, y], i) => box(g, 0.78 - i * 0.012, 0.22, 0.22, MAT_COLORS[ri(MAT_COLORS.length)], x, y, dz));
 }
-function makeDecor(g, x) { // cenário fora da área jogável
+// ---------- gente treinando no cenário (fora da área jogável) ----------
+const anim = (lane, m, k, base, amp, sp, ph) => (lane.anim || (lane.anim = [])).push({ m, k, base, amp, sp, ph });
+function personBody(g, S, T) { // pernas, tronco e cabeça de alguém virado pra câmera (+z)
+  const P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  for (const s of [-1, 1]) {
+    box(g, 0.13, 0.42, 0.13, P, s * 0.1, 0.28, 0);
+    box(g, 0.14, 0.07, 0.18, 0xffffff, s * 0.1, 0.1, 0.03);
+  }
+  box(g, 0.34, 0.36, 0.22, T, 0, 0.67, 0);
+  box(g, 0.24, 0.24, 0.24, S, 0, 0.97, 0);
+  box(g, 0.26, 0.08, 0.26, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], 0, 1.11, -0.01);
+  box(g, 0.04, 0.05, 0.02, 0x111111, -0.06, 0.98, 0.125, false);
+  box(g, 0.04, 0.05, 0.02, 0x111111, 0.06, 0.98, 0.125, false);
+}
+function makeLifter(g, x, lane) { // rosca direta com halteres, em cima de um colchonete
+  makeMat(g, x);
+  const p = new THREE.Group(); p.position.set(x, 0.04, 0); g.add(p);
+  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
+  personBody(p, S, T);
+  for (const s of [-1, 1]) {
+    box(p, 0.09, 0.18, 0.09, S, s * 0.22, 0.74, 0);                       // braço
+    const fa = new THREE.Group(); fa.position.set(s * 0.22, 0.64, 0); p.add(fa);   // antebraço gira no cotovelo
+    box(fa, 0.08, 0.2, 0.08, S, 0, -0.1, 0);
+    box(fa, 0.2, 0.04, 0.04, 0xc0c6ce, 0, -0.22, 0, false);
+    for (const dx of [-0.09, 0.09]) box(fa, 0.05, 0.12, 0.12, 0x2a2a2a, dx, -0.22, 0);
+    anim(lane, fa, 'x', -0.9, 0.85, 3.2, ph + (s > 0 ? Math.PI : 0));
+  }
+}
+function makeBencher(g, x, lane) { // supino: deitado no banco empurrando a barra
+  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)];
+  box(g, 0.34, 0.1, 0.84, 0x1f1f24, x, 0.36, 0);
+  for (const z of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0x9aa0a8, x, 0.16, z);
+  for (const s of [-1, 1]) box(g, 0.05, 0.9, 0.05, 0x9aa0a8, x + s * 0.4, 0.45, -0.32);   // suporte da barra
+  box(g, 0.3, 0.14, 0.44, T, x, 0.48, -0.02);                               // tronco deitado
+  box(g, 0.22, 0.2, 0.2, S, x, 0.5, -0.32);                                 // cabeça
+  for (const s of [-1, 1]) {                                                // pernas pro chão
+    box(g, 0.12, 0.12, 0.3, 0x1f2d4a, x + s * 0.09, 0.44, 0.33);
+    box(g, 0.1, 0.36, 0.1, S, x + s * 0.09, 0.2, 0.46);
+  }
+  const bar = new THREE.Group(); bar.position.set(x, 0.85, -0.05); g.add(bar);
+  box(bar, 0.96, 0.04, 0.04, 0xc0c6ce, 0, 0, 0);
+  for (const s of [-1, 1]) {
+    box(bar, 0.07, 0.34, 0.34, PLATE_COLORS[ri(3)], s * 0.42, 0, 0);
+    box(bar, 0.07, 0.3, 0.08, S, s * 0.16, -0.17, 0);                       // braços acompanham a barra
+  }
+  anim(lane, bar, 'y', 0.78, 0.13, 3, Math.random() * 6);
+}
+function makeTreadRunner(g, x, lane) { // esteira com alguém correndo
+  makeTreadmill(g, x);
+  const sp = lane.spin || (lane.spin = { limbs: [] });
+  const r = makeRunner(sp.limbs, Math.random() * 6);
+  r.position.set(x, 0.16, 0.06); r.rotation.y = Math.PI / 2; g.add(r);
+}
+const TALK_GAP = 5;   // fileiras mínimas entre personagens com fala
+function canTalk(r) {
+  if (r - (gen.lastTalk ?? -99) < TALK_GAP) return false;                     // fala anterior
+  const d = r % GATE_EVERY, near = Math.min(d, GATE_EVERY - d);                // momento da passagem (Gabriel, café...)
+  return !(near < 4 && Math.round(r / GATE_EVERY) >= 1 && Math.round(r / GATE_EVERY) <= STORY.length);
+}
+function makeDecor(g, x, lane) { // cenário fora da área jogável
   const k = Math.random();
+  if (Math.abs(x) === 5 && k < .48) {                          // coluna colada na pista (aparece na tela): gente treinando
+    if (k < .2) makeTreadRunner(g, x, lane);
+    else if (k < .36) makeLifter(g, x, lane);
+    else makeBencher(g, x, lane);
+    if (!canTalk(lane.r)) return;                              // muito perto de outra fala: só treina, sem balão
+    gen.lastTalk = lane.r;
+    const y = k < .2 ? 1.9 : k < .36 ? BALLOON_Y.malhando : 1.35;
+    const text = k < .2 ? 'Da pra aumentar isso ai hein!'                 // esteira
+      : Math.random() < .5 ? 'É 10 ou 12?' : 'Ta certo assim?';             // musculação (rosca, supino): sorteia entre as duas
+    (lane.talkers || (lane.talkers = [])).push({ x, text, balloon: makeBalloon(g, lane, x, y) });   // tem fala
+    return;
+  }
   if (k < .3) makeTreadmill(g, x);
   else if (k < .55) makeMat(g, x);
   else if (k < .65) makeRolledMats(g, x);
@@ -673,8 +759,104 @@ function makeTree(g, x, kind) {
     box(g, 0.5, 0.1, 0.5, 0x1f1f24, x, 1.45, 0, false);
   }
 }
-function makeShake(g, x) { // shake de mel (coletável)
-  const s = new THREE.Group(); s.position.set(x, 0.12, 0); g.add(s);
+// ---------- momentos da fase: cada passagem obrigatória tem um objeto e uma fala ----------
+const STORY_TIME = 3;   // segundos com a câmera aproximada depois da fala
+const STORY = [
+  { kind: 'gabriel', say: 'Não é contigo hoje né Gabriel?' },
+  { kind: 'cafe', say: 'Já to indo, espera eu acabar meu cafezinho' },
+  { kind: 'legpress', say: 'Espero que não seja perna hoje!' },
+  { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
+  { kind: 'bulgaro', say: 'Búlgaro hoje? nem pensar!' },
+];
+function makeLegPress(g, x) { // leg press 45°
+  box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
+  for (const s of [-1, 1]) {
+    const rail = box(g, 0.06, 0.06, 1.1, 0x9aa0a8, x + s * 0.3, 0.5, -0.05); rail.rotation.x = -0.75;
+    box(g, 0.06, 0.5, 0.06, 0x9aa0a8, x + s * 0.3, 0.25, 0.32);
+  }
+  box(g, 0.44, 0.08, 0.34, 0xc0392b, x, 0.3, 0.28);                     // assento
+  const back = box(g, 0.44, 0.08, 0.36, 0xc0392b, x, 0.46, 0.44); back.rotation.x = 0.9;   // encosto
+  const sled = box(g, 0.56, 0.46, 0.06, 0x3a3d44, x, 0.74, -0.32); sled.rotation.x = -0.75; // plataforma dos pés
+  for (const s of [-1, 1]) { box(g, 0.1, 0.4, 0.4, 0x2a2a2a, x + s * 0.4, 0.86, -0.26); box(g, 0.06, 0.06, 0.12, 0xc0c6ce, x + s * 0.47, 0.86, -0.26, false); }
+  box(g, 0.2, 0.06, 0.06, 0xffc61a, x, 0.12, 0.47, false);                // detalhe amarelo
+}
+function makeBulgaro(g, x) { // banco + halteres: convite pro búlgaro
+  box(g, 0.4, 0.14, 0.92, 0x1f1f24, x, 0.46, 0);
+  box(g, 0.42, 0.04, 0.94, 0xc0392b, x, 0.37, 0, false);
+  for (const z of [-0.32, 0.32]) { box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, z); box(g, 0.56, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
+  for (const s of [-1, 1]) {
+    box(g, 0.06, 0.06, 0.36, 0xc0c6ce, x + s * 0.36, 0.12, 0.2);
+    for (const z of [0.05, 0.35]) box(g, 0.2, 0.22, 0.08, 0x2a2a2a, x + s * 0.36, 0.12, z);
+  }
+}
+function makeCoffeeBar(g, x) { // balcão do café ao lado da passagem
+  box(g, 0.9, 0.62, 0.84, 0x6b4426, x, 0.31, 0);
+  box(g, 0.94, 0.06, 0.88, 0x2a1d12, x, 0.65, 0, false);
+  box(g, 0.36, 0.44, 0.32, 0x1f1f24, x - 0.2, 0.9, -0.18);
+  box(g, 0.32, 0.06, 0.28, 0xc0c6ce, x - 0.2, 1.14, -0.18, false);
+  box(g, 0.08, 0.05, 0.03, 0xff3b30, x - 0.1, 1.0, -0.01, false);
+  box(g, 0.2, 0.22, 0.2, 0xffffff, x + 0.22, 0.79, 0.12);
+}
+function makeMug(p, sc = 1) { // caneca de café
+  box(p, 0.17 * sc, 0.19 * sc, 0.17 * sc, 0xffffff, 0, 0, 0);
+  box(p, 0.18 * sc, 0.045 * sc, 0.18 * sc, 0xffc61a, 0, 0.01 * sc, 0, false);
+  box(p, 0.13 * sc, 0.02 * sc, 0.13 * sc, 0x4a2a12, 0, 0.095 * sc, 0, false);
+  box(p, 0.045 * sc, 0.1 * sc, 0.05 * sc, 0xffffff, 0.11 * sc, 0, 0);
+}
+function makeTrainGroup(g, cx, lane) { // 3 pessoas treinando juntas (ocupa 2 casas): rosca, agachamento, rosca
+  box(g, 1.9, 0.04, 0.9, 0x2a2c31, cx, 0.02, 0, false, true);             // tapete de borracha
+  const ph = Math.random() * 6;
+  for (const [dx, dz, kind] of [[-0.62, 0.05, 'curl'], [0, -0.18, 'squat'], [0.62, 0.05, 'curl']]) {
+    const p = new THREE.Group(); p.position.set(cx + dx, 0.04, dz); g.add(p);
+    const S = SKINS[ri(SKINS.length)];
+    personBody(p, S, SHIRTS[ri(SHIRTS.length)]);
+    if (kind === 'curl') {                                                 // rosca direta, no mesmo ritmo
+      for (const s of [-1, 1]) {
+        box(p, 0.09, 0.18, 0.09, S, s * 0.22, 0.74, 0);
+        const fa = new THREE.Group(); fa.position.set(s * 0.22, 0.64, 0); p.add(fa);
+        box(fa, 0.08, 0.2, 0.08, S, 0, -0.1, 0);
+        box(fa, 0.2, 0.04, 0.04, 0xc0c6ce, 0, -0.22, 0, false);
+        for (const d of [-0.09, 0.09]) box(fa, 0.05, 0.12, 0.12, 0x2a2a2a, d, -0.22, 0);
+        anim(lane, fa, 'x', -0.9, 0.85, 3.2, ph + (s > 0 ? Math.PI : 0));
+      }
+    } else {                                                               // agachamento com barra nas costas
+      box(p, 1.0, 0.04, 0.04, 0xc0c6ce, 0, 0.84, -0.12);
+      for (const s of [-1, 1]) {
+        box(p, 0.07, 0.3, 0.3, 0x2a2a2a, s * 0.44, 0.84, -0.12);
+        box(p, 0.09, 0.22, 0.09, S, s * 0.22, 0.78, -0.06);
+      }
+      anim(lane, p, 'sy', 0.86, 0.14, 2.6, ph);
+    }
+  }
+}
+// balãozinho de fala flutuando: marca o que tem frase/interação (some depois)
+const BALLOON_Y = { gabriel: 1.9, cafe: 1.6, legpress: 1.45, grupo: 1.65, bulgaro: 1.15, malhando: 1.75 };
+function makeBalloon(g, lane, x, y) {
+  const b = new THREE.Group(); b.position.set(x, y, 0.05); b.rotation.x = -0.55; g.add(b);
+  box(b, 0.58, 0.4, 0.05, 0x1f1a14, 0, 0, -0.02, false);                  // contorno
+  box(b, 0.5, 0.32, 0.07, 0xffffff, 0, 0, 0, false);
+  for (const dx of [-0.13, 0, 0.13]) box(b, 0.07, 0.07, 0.08, 0x1f1a14, dx, 0, 0.01, false);   // "..."
+  const tail = box(b, 0.12, 0.12, 0.06, 0xffffff, -0.12, -0.2, 0, false); tail.rotation.z = 0.8;
+  anim(lane, b, 'y', y, 0.07, 3, Math.random() * 6);
+  return b;
+}
+function makeDbRack(g, x) { // rack de halteres (2 prateleiras)
+  for (const s of [-1, 1]) box(g, 0.06, 0.62, 0.5, 0x2a2d33, x + s * 0.42, 0.37, 0);
+  for (const [y, z] of [[0.28, 0.1], [0.56, -0.1]]) {
+    box(g, 0.84, 0.04, 0.24, 0x9aa0a8, x, y, z);
+    for (let i = 0; i < 4; i++) {
+      const dx = x - 0.3 + i * 0.2, c = PLATE_COLORS[ri(3)];
+      box(g, 0.04, 0.04, 0.16, 0xc0c6ce, dx, y + 0.08, z, false);
+      for (const dz of [-0.07, 0.07]) box(g, 0.14, 0.14, 0.05, c, dx, y + 0.08, z + dz);
+    }
+  }
+}
+const HALO_GEO = new THREE.RingGeometry(0.24, 0.42, 28).rotateX(-Math.PI / 2);
+const haloMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: .5, depthWrite: false });
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe680, transparent: true, depthWrite: false });
+function makeShake(g, x) { // shake de mel (coletável), com brilho no chão pra chamar atenção
+  const halo = new THREE.Mesh(HALO_GEO, haloMat); halo.position.set(x, 0.02, 0); g.add(halo);
+  const s = new THREE.Group(); s.position.set(x, 0.12, 0); g.add(s); s.userData.halo = halo;
   box(s, 0.32, 0.4, 0.32, 0xffc61a, 0, 0.2, 0);
   box(s, 0.34, 0.08, 0.34, 0x1f1a14, 0, 0.18, 0, false);
   box(s, 0.34, 0.1, 0.34, 0x1f1a14, 0, 0.45, 0);
@@ -746,9 +928,10 @@ function makeObstacle(g, x, k) {
   else if (k !== 'wall') makeTree(g, x, k);
 }
 const PLAY_OBS = [['coffee', .15], ['kettlebell', .2], ['halter', .2], ['gabriel', .1], ['plates', .13], ['bench', .12], ['bag', .1]];
+const RANDOM_OBS = PLAY_OBS.filter(([k]) => k !== 'coffee' && k !== 'gabriel');
 function pickObs() {
-  let s = Math.random();
-  for (const [k, w] of PLAY_OBS) if ((s -= w) <= 0) return k;
+  let s = Math.random() * RANDOM_OBS.reduce((a, o) => a + o[1], 0);
+  for (const [k, w] of RANDOM_OBS) if ((s -= w) <= 0) return k;
   return 'plates';
 }
 
@@ -756,16 +939,27 @@ function pickObs() {
 let rows = new Map(), gen, world = new THREE.Group();
 scene.add(world);
 
+// passagem obrigatória: a cada GATE_EVERY fileiras, uma barreira com uma só abertura
+const GATE_EVERY = 9;
+function planGates() {
+  const m = new Map();
+  for (let r = GATE_EVERY; r < END - 3; r += GATE_EVERY) m.set(r, MINX + ri(MAXX - MINX + 1));
+  return m;
+}
+const nearGate = (r, x) => gen.gates.get(r - 1) === x || gen.gates.get(r + 1) === x;
 function pickType(r) {
+  if (gen.gates.has(r)) { gen.run = 0; gen.type = 'gate'; return 'gate'; }
   if (r <= 3 || r >= END - 2) return 'grass';
-  if (gen.run > 0) { gen.run--; return gen.type; }
+  if (gen.run > 0) { gen.run--; if (gen.gates.has(r + 1)) gen.run = 0; return gen.type; }
   const d = diff(r);
-  const opts = [['grass', .55], ['road', .35], ['rail', .07]]
+  const opts = [['grass', .5], ['road', .43], ['rail', .07]]                // sem água: só pistas com gente/peso passando
     .filter(o => o[0] !== gen.type);
   let s = opts.reduce((a, o) => a + o[1], 0) * Math.random(), t = opts[0][0];
   for (const o of opts) { if ((s -= o[1]) <= 0) { t = o[0]; break; } }
   const runs = { grass: 1 + ri(2), road: 1 + ri(2 + Math.round(d)), river: 1 + ri(2), rail: 1 };
-  gen.type = t; gen.run = runs[t] - 1; return t;
+  gen.type = t; gen.run = runs[t] - 1;
+  if (gen.gates.has(r + 1)) gen.run = 0;                            // pista não "atravessa" a barreira
+  return t;
 }
 
 function createLane(r) {
@@ -780,22 +974,55 @@ function createLane(r) {
     if (r === END + 1) makeCT(g);
     if (r === END) for (const x of [-6, -5, 5, 6]) makeTree(g, x, 'plates');
   }
+  else if (type === 'gate') {                                      // fileira de aparelhos com uma única passagem
+    lane.type = 'grass';
+    ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
+    for (let x = -12; x <= 12; x++) if ((x < MINX || x > MAXX) && Math.random() < (Math.abs(x) <= 6 ? .6 : .35)) makeDecor(g, x, lane);
+    const gx = gen.gates.get(r), st = STORY[r / GATE_EVERY - 1];
+    const side = gx <= 1 ? 1 : -1, ox = gx + side;                  // objeto na casa ao lado da abertura
+    const objCells = st ? (st.kind === 'grupo' ? [ox, ox + side] : [ox]) : [];
+    if (st) {
+      for (const x of objCells) lane.trees.set(x, 'story');
+      if (st.kind === 'gabriel') {
+        const m = makeGabriel(); m.position.x = ox; g.add(m);
+        m.userData.limbs.forEach((l, i) => { if (i % 2) anim(lane, l.m, 'x', 0, 0.25, 2.2, l.ph); });
+      } else if (st.kind === 'cafe') makeCoffeeBar(g, ox);
+      else if (st.kind === 'legpress') makeLegPress(g, ox);
+      else if (st.kind === 'grupo') makeTrainGroup(g, ox + side * 0.5, lane);
+      else if (st.kind === 'bulgaro') makeBulgaro(g, ox);
+    }
+    for (let x = MINX - 1; x <= MAXX + 1; x++) {
+      if (x === gx || objCells.includes(x)) continue;
+      if (x >= MINX && x <= MAXX) lane.trees.set(x, 'wall');
+      const k = Math.random();                                     // racks, anilhas, kettlebells e bancos fecham a fileira
+      if (k < .45) makeDbRack(g, x);
+      else if (k < .7) makeTree(g, x, 'plates');
+      else if (k < .85) makeTree(g, x, 'kettlebell');
+      else makeTree(g, x, 'bench');
+    }
+    lane.gate = { x: gx, story: st, ox: st ? (st.kind === 'grupo' ? ox + side * 0.5 : ox) : 0, side };
+    if (st) lane.gate.balloon = makeBalloon(g, lane, lane.gate.ox, BALLOON_Y[st.kind]);   // sinaliza a fala
+    if (st && st.kind === 'cafe') {                                // cafezinho pra pegar, no meio da passagem
+      const cup = new THREE.Group(); cup.position.set(gx, 0.18, 0); g.add(cup); makeMug(cup, 1.6);
+      const halo = new THREE.Mesh(HALO_GEO, haloMat); halo.position.set(gx, 0.03, 0); g.add(halo);
+      lane.gate.cup = cup; lane.gate.halo = halo;
+    }
+  }
   else if (type === 'grass') {
     ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
     box(g, 9, 0.01, 0.04, 0x3c424e, 0, 0.005, 0.5, false);
     for (let x = -12; x <= 12; x++) {
       if (x >= MINX && x <= MAXX) continue;
-      if (Math.random() < (Math.abs(x) <= 6 ? .6 : .35)) makeDecor(g, x);
+      if (Math.random() < (Math.abs(x) <= 6 ? .6 : .35)) makeDecor(g, x, lane);
     }
     if (r <= -3) for (let x = MINX; x <= MAXX; x++) lane.trees.set(x, 'wall');
     else if (r !== 0 && !(ftuePending && r < 4)) {                  // tutorial: primeiras fileiras livres
       const p = r < 4 ? .08 : .12, max = r < 4 ? 1 : 2;
       for (let x = MINX; x <= MAXX && lane.trees.size < max; x++)
-        if (Math.random() < p && !(r > 0 && r < 4 && x === 0)) lane.trees.set(x, pickObs());
+        if (Math.random() < p && !(r > 0 && r < 4 && x === 0) && !nearGate(r, x)) lane.trees.set(x, pickObs());
       if (r > 3) for (let x = MINX; x <= MAXX; x++) {
         if (lane.trees.has(x)) continue;
         if (Math.random() < .07) makeMat(g, x, true);          // colchonete (dá pra pisar)
-        if (Math.random() < .045) lane.coins.set(x, makeShake(g, x));
       }
     }
     for (const [x, k] of lane.trees) if (k === 'gabriel') {        // Gabriel anda pela fileira
@@ -812,7 +1039,7 @@ function createLane(r) {
     }
   }
   else if (type === 'road') {
-    const kr = Math.random(), bikes = kr < .3 && !gen.pair, db = kr > .62;
+    const kr = Math.random(), bikes = kr < .28 && !gen.pair, runners = kr >= .28 && kr < .56 && !gen.pair, db = kr > .8;
     const dir = bikes ? -1 : (Math.random() < .5 ? 1 : -1);          // bicicletas: direita → esquerda
     if (bikes) asphalt(g);
     else {
@@ -820,10 +1047,10 @@ function createLane(r) {
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
     }
-    const speed = (bikes ? rnd(2, 2.8) : rnd(1.6, 2.8)) * (1 + d * 0.5) * dir;
+    const speed = (bikes ? rnd(2, 2.8) : runners ? rnd(1.5, 2.3) : rnd(1.6, 2.8)) * (1 + d * 0.5) * dir;
     let x = -WRAP + rnd(0, 3);
     if (gen.pair) { lane.extra = gen.pair.items; gen.pair = null; x = WRAP; }   // 2ª pista da barra
-    else if (!bikes && gen.run >= 1 && Math.random() < .45) {                             // 1ª pista da barra
+    else if (!bikes && !runners && gen.run >= 1 && Math.random() < .45) {                             // 1ª pista da barra
       gen.pair = lane; x = WRAP;
       const bs = rnd(1.2, 1.9) * (1 + d * 0.4) * dir;
       let bx = -WRAP + rnd(0, 4);
@@ -834,7 +1061,7 @@ function createLane(r) {
       }
     }
     while (x < WRAP - 6) {
-      const m = bikes ? makeBikeGroup() : db ? makeRollingDumbbell() : makeCar(), len = m.userData.len, cx = x + len / 2;
+      const m = bikes ? makeBikeGroup() : runners ? makeRunnerGroup() : db ? makeRollingDumbbell() : makeCar(), len = m.userData.len, cx = x + len / 2;
       if (dir < 0 && !m.userData.signed) m.rotation.y = Math.PI;
       m.position.x = cx; g.add(m);
       lane.items.push({ m, x: cx, len, speed });
@@ -900,7 +1127,22 @@ function updateLane(lane, dt) {
     }
     if (it.m.userData.spin) for (const d of it.m.userData.spin) d.rotation.z -= (it.m.userData.signed ? it.speed : Math.abs(it.speed)) * dt / it.m.userData.r;
   }
-  for (const c of lane.coins.values()) { c.rotation.y += dt * 2.5; c.position.y = 0.12 + Math.sin(performance.now() / 250 + c.position.x) * 0.06; }
+  for (const c of lane.coins.values()) {
+    c.rotation.y += dt * 2.5; c.position.y = 0.12 + Math.sin(performance.now() / 250 + c.position.x) * 0.06;
+    c.userData.halo.scale.setScalar(1 + Math.sin(performance.now() / 180) * 0.12);
+  }
+  if (lane.gate) {
+    const tt = performance.now() / 1000;
+    if (lane.gate.cup) { lane.gate.cup.rotation.y = tt * 2; lane.gate.cup.position.y = 0.2 + Math.sin(tt * 4) * 0.05; }
+  }
+  if (lane.spin || lane.anim) {                                      // gente treinando no cenário
+    const tt = performance.now() / 1000;
+    if (lane.spin) for (const l of lane.spin.limbs) l.m.rotation.z = Math.sin(tt * 9 + l.ph) * (l.amp || 0.9);
+    if (lane.anim) for (const a of lane.anim) {
+      const v = a.base + Math.sin(tt * a.sp + a.ph) * a.amp;
+      if (a.k === 'y') a.m.position.y = v; else if (a.k === 'sy') a.m.scale.y = v; else a.m.rotation[a.k] = v;
+    }
+  }
   const wk = lane.walker;
   if (wk) {                                                          // Gabriel: esquerda ↔ direita
     let nx = wk.x + wk.dir * wk.speed * dt;
@@ -955,6 +1197,7 @@ function tone(f, d, type = 'square', v = .05, f2) {
 
 // ---------- estado ----------
 const hero = bakeTree(makeHero()); scene.add(hero);
+const heroMug = new THREE.Group(); heroMug.visible = false; hero.userData.body.add(heroMug); makeMug(heroMug);
 const player = { x: 0, z: 0, y: 0, r: 0, onLog: null, offset: 0 };
 let state = 'menu', hop = null, queue = null, pressing = false;
 let score = 0, coins = +(localStorage.getItem('atv_coins') || 0), top = +(localStorage.getItem('atv_top') || 0);
@@ -966,6 +1209,8 @@ let save = { x: 0, r: 0 }, blinkT = 0;   // save point: último gramado onde a a
 const $ = id => document.getElementById(id);
 const msg = $('msg'), bubble = $('bubble'), gbubble = $('gbubble');
 let gTalk = null, gTimer = 1.5;   // fala do Gabriel
+let story = null, storyK = 0, gDelay = null, nope = null, safeT = 0;   // safeT: proteção logo depois da fala   // momento da fase (câmera aproxima), resposta do Gabriel, "não" com a cabeça
+const storyFocus = new THREE.Vector3();
 const bubblePos = new THREE.Vector3();
 
 // cena do menu: só a abelha
@@ -1071,13 +1316,14 @@ function updateIntro(dt) {
 }
 function startGame() {
   audio(); document.body.classList.remove('menu');
-  state = 'ready'; ftuePending = true; reset(true); msg.classList.add('hide');
+  state = 'ready'; ftuePending = FTUE_ON; reset(true); msg.classList.add('hide');
   drop = { t: 0 }; player.y = 6;                                    // abelha cai do céu na fase
   setTimeout(() => fadeEl.classList.remove('on'), 60);
 }
 menuEl.addEventListener('click', startIntro);   // toque em qualquer lugar do menu
 
 // ---------- FTUE: ensina pros lados, depois pra trás e pra frente (sai da área de treino) ----------
+const FTUE_ON = false;     // tutorial desligado por enquanto (true liga de novo)
 let ftuePending = false;   // ligado a cada COMEÇAR
 const FTUE_STEPS = [
   { dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
@@ -1160,7 +1406,7 @@ function reset(keep) {
   if (!(keep && worldFresh)) {
     for (const l of rows.values()) disposeTree(l.g);
     world.clear(); rows = new Map();
-    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10 };
+    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10, gates: planGates() };
   }
   Object.assign(player, { x: 0, z: 0, y: 0, r: 0, onLog: null, offset: 0 });
   hop = null; queue = null; score = 0; camF = 4; camX = 0; started = false;
@@ -1168,7 +1414,9 @@ function reset(keep) {
   stunT = 0; vanishing = []; hero.userData.stars.visible = false; hero.userData.body.rotation.z = 0;
   kbHits = 0; halterHits = 0; noHit = 0; bubbleT = 0; bump = null; bubble.classList.remove('show');
   gTalk = null; gTimer = 1.5; gbubble.classList.remove('show');
+  story = null; storyK = 0; gDelay = null; nope = null; safeT = 0; heroMug.visible = false; hero.visible = true;
   for (const p of particles) scene.remove(p.m); particles = [];
+  for (const f of fx) { scene.remove(f.ring); f.ring.material.dispose(); } fx = [];
   hero.rotation.set(0, 0, 0); hero.scale.setScalar(HERO_SCALE); hero.visible = true;
   drop = null; ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false;
   ensureRows(); hud(); worldFresh = true;
@@ -1184,6 +1432,7 @@ function face(dx, dr) {
 }
 function move(dx, dr) {
   if (drop) return;                                                 // ainda caindo na fase
+  if (story) return;                                                // momento da fase: abelha falando
   if (ftue && !ftue.doneT && !hop) {                                // tutorial: só aceita o gesto pedido
     const s = FTUE_STEPS[ftue.step];
     if (dx !== s.dx || dr !== s.dr) return ftueNope();
@@ -1196,7 +1445,7 @@ function move(dx, dr) {
   if (stunT > 0) return;
   if (hop) { if (!ftue) queue = [dx, dr]; return; }
   if (!ftue) started = true;
-  face(dx, dr);
+  face(dx, dr); nope = null;
   const nr = player.r + dr, lane = rows.get(nr);
   if (!lane) return;
   let tx = player.x + dx;
@@ -1216,13 +1465,11 @@ function collide(kind, dx, dr, lane, cx) {
   noHit = 0; bump = { dx, dr, t: 0 }; queue = null;
   tone(140, .1, 'square', .04, 90);
   if (navigator.vibrate) navigator.vibrate(15);
-  let spoke = false;
-  if (kind === 'coffee') { say('Tenho que acabar o cafezinho pra treinar'); spoke = true; }
-  else if (kind === 'gabriel') { say('Não é contigo hoje, né, Gabriel?'); spoke = true; }
-  else if (kind === 'kettlebell') return faint('Búlgaro? Tá de sacanagem');   // desmaia na 1ª batida
-  else if (kind === 'halter') return faint('Espero que hoje não seja perna');
+  if (kind === 'story') {                                           // objeto com fala: abre o momento, sem tontura nem desmaio
+    if (lane.gate && !lane.gate.done) startStory(lane);
+    return;
+  }
   stun();
-  if (spoke) removeObstacle(lane, cx);
 }
 const STUN_TIME = 1.1;
 function stun() {
@@ -1248,15 +1495,44 @@ function removeObstacle(lane, cx) {
   for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? 0xffffff : 0xffe14d, cx, -lane.r);
   tone(900, .15, 'triangle', .04, 1500);
 }
-function faint(text) {
-  die('faint'); say(text, 99);
-  tone(500, .7, 'triangle', .06, 120);
-}
 function win() {
   state = 'win'; deadT = 0; overlayAt = 2; hop = null; queue = null;
   if (score > top) { top = score; localStorage.setItem('atv_top', top); }
   hud(); hero.rotation.y = Math.PI; say('Já pode alongar?', 99);
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .04), i * 120));
+}
+
+function startStory(lane) {
+  const gt = lane.gate, st = gt.story; gt.done = true;
+  beginStory(st.kind, st.say, gt.ox, lane.r, gt.balloon);
+  if (st.kind === 'cafe') cafeStart(gt);
+}
+function talkTo(t, r) { // alguém malhando na lateral
+  t.done = true; beginStory('malhando', t.text, t.x, r, t.balloon);
+}
+function beginStory(kind, text, ox, r, balloon) {
+  queue = null; if (balloon) balloon.visible = false;                // balãozinho some: já conversou
+  story = { t: 0, dur: STORY_TIME, kind, ox, z: -r };
+  const dx = ox - player.x, dr = r - player.r;                       // vira pro objeto (do lado ou na frente)
+  if (Math.abs(dx) >= Math.abs(dr)) face(Math.sign(dx), 0); else face(0, Math.sign(dr));
+  say(text, STORY_TIME + 0.2);
+  tone(660, .08, 'triangle', .04); setTimeout(() => tone(880, .1, 'triangle', .04), 90);
+  if (kind === 'gabriel') gDelay = { t: 1.3, x: ox, r };                                     // Gabriel responde
+  if (kind === 'bulgaro') nope = { t: 0, base: hero.rotation.y };                            // balança a cabeça
+}
+function cafeStart(gt) {                                                                     // pega o cafezinho
+  gt.cup.parent.remove(gt.cup); disposeTree(gt.cup); gt.halo.parent.remove(gt.halo);
+  heroMug.visible = true; face(0, -1);                                                       // vira pra câmera pra tomar
+  for (let i = 0; i < 8; i++) spawnParticle(i % 2 ? 0x6b4426 : 0xffffff);
+}
+function endStory() {
+  if (story.kind === 'cafe') {
+    heroMug.visible = false;
+    for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? 0x6b4426 : 0xffc61a);
+    tone(784, .08, 'square', .035); setTimeout(() => tone(1175, .14, 'square', .035), 80);
+  }
+  story = null; face(0, 1);
+  safeT = 1.5;                                                       // segue protegida enquanto a câmera volta e pra sair do caminho
 }
 
 function land() {
@@ -1279,17 +1555,51 @@ function land() {
     if (nr < END) save = { x: player.x, r: nr };                     // gramado = save point
     const c = lane.coins.get(player.x);
     if (c) {
-      lane.g.remove(c); disposeTree(c); lane.coins.delete(player.x); coins++;
+      lane.coins.delete(player.x); collectFx(c, lane); coins++;
       localStorage.setItem('atv_coins', coins); hud();
       tone(988, .08, 'square', .04); setTimeout(() => tone(1319, .14, 'square', .04), 70);
     }
   }
   if (nr >= END) return win();
+  if (lane.gate && lane.gate.story && !lane.gate.done && player.x === lane.gate.x) startStory(lane);
+  else if (!story) nearTalker: for (const l of [lane, rows.get(nr - 1), rows.get(nr + 1)]) {
+    if (l && l.talkers) for (const t of l.talkers) {                 // só do lado ou na frente (sem diagonal)
+      const dx = Math.abs(t.x - player.x), dr = Math.abs(l.r - nr);
+      if (!t.done && dx + dr === 1) { talkTo(t, l.r); break nearTalker; }
+    }
+  }
   if (ftue && !ftue.doneT) {
     const s = FTUE_STEPS[ftue.step];
     if (s.exitR === undefined || player.r >= s.exitR) ftueAdvance();
   }
   if (queue) { const q = queue; queue = null; move(q[0], q[1]); }
+}
+
+// shake coletado: sobe girando, onda dourada no chão, faíscas, "+1 SHAKE" e a abelha dá um pulinho
+let fx = [];
+function collectFx(c, lane) {
+  lane.g.remove(c.userData.halo);
+  const ring = new THREE.Mesh(HALO_GEO, ringMat.clone()); ring.material.userData.own = true;
+  ring.position.set(player.x, 0.03, player.z); scene.add(ring);
+  fx.push({ c, ring, t: 0 });
+  for (let i = 0; i < 14; i++) spawnParticle(i % 3 ? 0xffc61a : 0xffffff);
+  hero.userData.body.scale.set(0.8, 1.35, 0.8);
+  bubblePos.set(player.x, 1.9, player.z).project(camera);
+  const el = document.createElement('div'); el.className = 'pop'; el.textContent = '+1 SHAKE';
+  el.style.left = ((bubblePos.x + 1) / 2 * VW) + 'px'; el.style.top = ((1 - bubblePos.y) / 2 * VH) + 'px';
+  app.appendChild(el); setTimeout(() => el.remove(), 950);
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.t += dt / 0.5; const t = Math.min(1, f.t);
+    f.c.position.y = 0.12 + t * 1.6; f.c.rotation.y += dt * 18;
+    f.c.scale.setScalar(t < 0.6 ? 1 + t * 0.8 : Math.max(0.001, 1.48 * (1 - (t - 0.6) / 0.4)));
+    f.ring.scale.setScalar(0.6 + t * 3.2); f.ring.material.opacity = 0.9 * (1 - t);
+    if (f.t >= 1) {
+      f.c.parent && f.c.parent.remove(f.c); disposeTree(f.c);
+      scene.remove(f.ring); f.ring.material.dispose(); fx.splice(i, 1);
+    }
+  }
 }
 
 function die(type) {
@@ -1306,6 +1616,7 @@ function die(type) {
 }
 // volta pro save point anterior depois da animação de morte
 function respawn() {
+  if (story) { heroMug.visible = false; story = null; }
   Object.assign(player, { x: save.x, z: -save.r, y: 0, r: save.r, onLog: null, offset: 0 });
   state = 'play'; hop = null; queue = null; stunT = 0; bump = null; noHit = 0;
   hero.rotation.set(0, 0, 0); hero.visible = true;
@@ -1388,7 +1699,8 @@ function update(dt) {
     }
     // colisões
     const lane = rows.get(Math.round(-player.z));
-    if (lane && state === 'play') {
+    if (safeT > 0) { safeT -= dt; hero.visible = safeT <= 0 || Math.floor(safeT * 10) % 2 === 0; }   // pisca enquanto protegida
+    if (lane && state === 'play' && !story && safeT <= 0) {          // durante a fala (e logo depois) nada bate nela
       if (lane.walker && stunT <= 0 && Math.abs(lane.walker.x - player.x) < 0.55) hitGabriel(lane);
       if (lane.type === 'road') {
         for (const v of lane.items.concat(lane.extra || [])) if (Math.abs(v.x - player.x) < v.len / 2 + 0.18) { die('hit'); break; }
@@ -1397,13 +1709,13 @@ function update(dt) {
     // câmera avança sozinha
     const want = player.r + 4;
     if (want > camF) camF += (want - camF) * Math.min(1, dt * 3);
-    if (started && camF < END + 2) camF += (0.14 + Math.min(0.15, score / 400)) * dt;
+    if (started && camF < END + 2 && !story) camF += (0.14 + Math.min(0.15, score / 400)) * dt;
     camF = Math.min(camF, END + 4);
-    if (camF - player.r > rowsBelow - 0.6) die('slow');
+    if (!story && camF - player.r > rowsBelow - 0.6) die('slow');
     // 5 s sem colidir com nada
     if (started && state === 'play') {
       noHit += dt;
-      if (noHit >= 5 && bubbleT <= 0) { say('Será que tá certo assim?'); noHit = 0; }
+      // (fala "Será que tá certo assim?" desligada por enquanto)
     }
   }
 
@@ -1472,6 +1784,21 @@ function update(dt) {
     v.g.scale.set(k * (1 + v.t * 0.5), k, k * (1 + v.t * 0.5)); v.g.position.y = v.t * 0.3;
     if (v.t >= 1) { v.g.parent && v.g.parent.remove(v.g); disposeTree(v.g); vanishing.splice(i, 1); }
   }
+  if (story) {
+    story.t += dt;
+    if (story.kind === 'cafe') {                                    // goles: caneca sobe até a boca
+      const lift = Math.sin(((story.t * 1.2) % 1) * Math.PI);
+      heroMug.position.set(0.04, 0.74 + lift * 0.12, -0.36 + lift * 0.08); heroMug.rotation.x = lift * 0.95;
+      if (lift > 0.95 && !story.glug) { story.glug = true; tone(190, .1, 'sine', .05, 140); }
+      if (lift < 0.5) story.glug = false;
+    }
+    if (story.t >= story.dur) endStory();
+  }
+  if (nope) {
+    nope.t += dt; const k = Math.max(0, 1 - nope.t / 0.7);
+    hero.rotation.y = nope.base + Math.sin(nope.t * 26) * 0.4 * k;
+    if (nope.t >= 0.7) { hero.rotation.y = nope.base; nope = null; }
+  }
   hero.position.set(player.x, player.y, player.z);
   if (blinkT > 0) { blinkT -= dt; hero.visible = blinkT <= 0 || Math.floor(blinkT * 12) % 2 === 0; }
   if (bump) {
@@ -1482,6 +1809,9 @@ function update(dt) {
   }
   // Gabriel fala de vez em quando enquanto anda
   if (state === 'play' || state === 'ready') {
+    if (gDelay && (gDelay.t -= dt) <= 0) {
+      gTalk = { lane: { walker: { x: gDelay.x }, r: gDelay.r }, t: 2.6 }; gbubble.classList.add('show'); gDelay = null;
+    }
     if (gTalk && ((gTalk.t -= dt) <= 0 || !gTalk.lane.walker)) { gTalk = null; gbubble.classList.remove('show'); }
     if (!gTalk && (gTimer -= dt) <= 0) {
       let best = null;
@@ -1507,6 +1837,7 @@ function update(dt) {
   const wa = state === 'dead' && deathType !== 'slow' ? 0 : Math.sin(performance.now() / 1000 * flap) * 0.6;
   for (const w of hero.userData.wings) w.rotation.z = w.userData.s * (0.25 + wa);
 
+  updateFx(dt);
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.life -= dt; p.vy -= 14 * dt;
     p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
@@ -1520,6 +1851,13 @@ function update(dt) {
   shake = Math.max(0, shake - dt);
   const sx = shake ? (Math.random() - .5) * shake * .8 : 0;
   target.set(camX + sx, 0, -camF);
+  storyK += ((story ? 1 : 0) - storyK) * Math.min(1, dt * 4);      // aproximação suave
+  if (story) storyFocus.set((player.x + story.ox) / 2, 0, (player.z + story.z) / 2 + 0.6);
+  if (storyK > 0.001) {
+    target.lerp(storyFocus, storyK);
+    const z = 1 + storyK * 0.75;
+    if (Math.abs(camera.zoom - z) > 1e-4) { camera.zoom = z; camera.updateProjectionMatrix(); }
+  } else if (camera.zoom !== 1) { camera.zoom = 1; camera.updateProjectionMatrix(); }
   camera.position.copy(target).add(CAM_OFF);
   camera.lookAt(target);
   placeSun(target);
@@ -1588,7 +1926,7 @@ async function boot() {
   const imgs = [...document.querySelectorAll('#logo,#beeImg')].map(i => i.decode ? i.decode().catch(() => {}) : 0);
   const font = document.fonts ? document.fonts.load('40px "DropShadeMelt"').catch(() => {}) : 0;
   await nextFrame();
-  ftuePending = true; reset();                                      // fase já montada pro 1º COMEÇAR
+  ftuePending = FTUE_ON; reset();                                   // fase já montada pro 1º COMEÇAR
   LOAD.set(0.62, 'Aquecendo a abelha…');
   await nextFrame();
   warmup();
