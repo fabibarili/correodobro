@@ -245,7 +245,33 @@ LOAD.set(0.38, 'Montando a academia…');
 const MINX = -4, MAXX = 4;   // colunas jogáveis
 const WRAP = 20;             // meia largura da pista para veículos/troncos
 const HOP_TIME = 0.13;
-const END = +new URLSearchParams(location.search).get('fim') || 55;              // linha em frente ao CT (fim da fase)
+// ---------- cenário em mini labirinto (padrão). ?cenario=classico volta pra versão aleatória com passagens ----------
+const MAZE = new URLSearchParams(location.search).get('cenario') !== 'classico';
+// cada string é uma fileira, de baixo (r = 0, onde a abelha cai) pra cima; 9 colunas = x -4..4
+// . piso · # aparelhos agrupados · t esteiras · A bebedouro · L gente alongando
+// falas (bloqueiam a casa e só dá pra seguir passando colado nelas): G Gabriel · E esteira · C café (c = caneca)
+//   R rosca · P leg press · S supino · T treino em grupo (2 casas) · B búlgaro
+// pistas com movimento: RUN corrida · BIKE ciclistas · DB halteres · PLATES anilhas · PELOTAO bikes c/ sinal · TROTE corrida c/ sinal
+const MAZE_MAP = [
+  'A.......L', '.........', '###...###', '#...#...#', '#.#####.#', '#..LLL..#', '#####G.##',
+  'RUN',
+  '.........', '#tt.#.tt#', '#...#...#', '####E.###',
+  'BIKE', 'DB',
+  '.........', '######.##', '#A......#', '#Cc######',
+  'PELOTAO',
+  '.........', '##.###.##', '#...#...#', '###.R.###',
+  'RUN', 'DB',
+  '.........', '##.######', '#.....LL#', '###P.####',
+  'BIKE',
+  '.........', '#.#####.#', '#...#..A#', '#S.######',
+  'TROTE', 'PLATES',
+  '.........', '###.#.###', '#...#...#', '#####TT.#',
+  'RUN', 'BIKE',
+  '.........', '###.#.###', '#A..#..A#', '####B.###',
+  'PELOTAO',
+  '.........', '.LL...LL.', '.LL.#.LL.', '#...#...#', '#.#####.#', '#.......#', '.........', '.........',
+];
+const END = +new URLSearchParams(location.search).get('fim') || (MAZE ? MAZE_MAP.length : 55);   // linha em frente ao CT (fim da fase)
 const CAM_OFF = new THREE.Vector3(1.3, 10, 6.8);
 const SIN_ELEV = 10 / CAM_OFF.length();
 
@@ -714,7 +740,7 @@ function makeDecor(g, x, lane) { // cenário fora da área jogável
     if (k < .2) makeTreadRunner(g, x, lane);
     else if (k < .36) makeLifter(g, x, lane);
     else makeBencher(g, x, lane);
-    if (!canTalk(lane.r)) return;                              // muito perto de outra fala: só treina, sem balão
+    if (MAZE || !canTalk(lane.r)) return;                      // labirinto: falas ficam no caminho; aqui só treina, sem balão
     gen.lastTalk = lane.r;
     const y = k < .2 ? 1.9 : k < .36 ? BALLOON_Y.malhando : 1.35;
     const text = k < .2 ? 'Da pra aumentar isso ai hein!'                 // esteira
@@ -768,7 +794,7 @@ const STORY = [
   { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
   { kind: 'bulgaro', say: 'Búlgaro hoje? nem pensar!' },
 ];
-function makeLegPress(g, x) { // leg press 45°
+function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a plataforma
   box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
   for (const s of [-1, 1]) {
     const rail = box(g, 0.06, 0.06, 1.1, 0x9aa0a8, x + s * 0.3, 0.5, -0.05); rail.rotation.x = -0.75;
@@ -776,9 +802,177 @@ function makeLegPress(g, x) { // leg press 45°
   }
   box(g, 0.44, 0.08, 0.34, 0xc0392b, x, 0.3, 0.28);                     // assento
   const back = box(g, 0.44, 0.08, 0.36, 0xc0392b, x, 0.46, 0.44); back.rotation.x = 0.9;   // encosto
-  const sled = box(g, 0.56, 0.46, 0.06, 0x3a3d44, x, 0.74, -0.32); sled.rotation.x = -0.75; // plataforma dos pés
-  for (const s of [-1, 1]) { box(g, 0.1, 0.4, 0.4, 0x2a2a2a, x + s * 0.4, 0.86, -0.26); box(g, 0.06, 0.06, 0.12, 0xc0c6ce, x + s * 0.47, 0.86, -0.26, false); }
+  const sl = new THREE.Group(); sl.position.set(x, 0.74, -0.32); g.add(sl);                 // plataforma + anilhas sobem juntas
+  box(sl, 0.56, 0.46, 0.06, 0x3a3d44, 0, 0, 0).rotation.x = -0.75;
+  for (const s of [-1, 1]) { box(sl, 0.1, 0.4, 0.4, 0x2a2a2a, s * 0.4, 0.12, 0.06); box(sl, 0.06, 0.06, 0.12, 0xc0c6ce, s * 0.47, 0.12, 0.06, false); }
   box(g, 0.2, 0.06, 0.06, 0xffc61a, x, 0.12, 0.47, false);                // detalhe amarelo
+  if (!lane) return;
+  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
+  const torso = box(g, 0.32, 0.36, 0.2, T, x, 0.56, 0.38); torso.rotation.x = 0.35;          // sentado, meio deitado
+  box(g, 0.22, 0.22, 0.22, S, x, 0.84, 0.48);                                                 // cabeça
+  box(g, 0.24, 0.07, 0.24, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], x, 0.97, 0.49);
+  for (const s of [-1, 1]) box(g, 0.08, 0.26, 0.08, S, x + s * 0.21, 0.46, 0.34);             // braços nas pegadas
+  const legs = new THREE.Group(); legs.position.set(x, 0.36, 0.22); g.add(legs);              // pernas giram no quadril
+  for (const s of [-1, 1]) {
+    box(legs, 0.13, 0.13, 0.36, 0x1f2d4a, s * 0.1, 0.13, -0.11).rotation.x = 0.86;            // coxa
+    box(legs, 0.1, 0.1, 0.3, S, s * 0.1, 0.31, -0.36).rotation.x = 0.34;                     // canela
+    box(legs, 0.13, 0.16, 0.07, 0xffffff, s * 0.1, 0.37, -0.52);                              // tênis na plataforma
+  }
+  anim(lane, sl, 'y', 0.78, 0.06, 2.6, ph);
+  anim(lane, sl, 'pz', -0.37, 0.06, 2.6, ph + Math.PI);
+  anim(lane, legs, 'x', 0.06, 0.08, 2.6, ph + Math.PI);
+}
+// ---------- peças do labirinto: aparelhos agrupados, bebedouro e área de alongamento ----------
+const hrand = (a, b, s = 0) => { const h = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+const waterMat = new THREE.MeshLambertMaterial({ color: 0x5fc3ff, transparent: true, opacity: 0.8 });
+function makeWaterCooler(g, x, lane, withPerson) { // bebedouro: galão azul, torneiras e copinhos
+  box(g, 0.86, 0.04, 0.86, 0x6fa8c9, x, 0.02, 0, false, true);                    // tapetinho azul (área da água)
+  box(g, 0.42, 0.78, 0.38, 0xe9eef2, x - 0.1, 0.43, -0.1);
+  box(g, 0.44, 0.06, 0.4, 0xc0c6ce, x - 0.1, 0.84, -0.1, false);
+  box(g, 0.3, 0.38, 0.3, waterMat, x - 0.1, 1.06, -0.1);                           // galão
+  box(g, 0.16, 0.06, 0.16, 0x2f7de1, x - 0.1, 1.27, -0.1, false);
+  box(g, 0.05, 0.06, 0.05, 0x2f7de1, x - 0.18, 0.62, 0.1, false);                 // torneira fria
+  box(g, 0.05, 0.06, 0.05, 0xe8343a, x - 0.02, 0.62, 0.1, false);                 // torneira natural
+  box(g, 0.3, 0.03, 0.16, 0x9aa0a8, x - 0.1, 0.47, 0.12, false);                  // bandeja
+  box(g, 0.08, 0.34, 0.08, 0xffffff, x + 0.2, 0.55, -0.2);                        // copinhos
+  box(g, 0.04, 0.24, 0.04, 0xffffff, x + 0.32, 0.12, -0.12, false);
+  for (const [dx, dz] of [[0.18, 0.28], [-0.32, 0.3]]) box(g, 0.1, 0.12, 0.1, 0xf4f0ea, x + dx, 0.06, dz, false);
+  if (!withPerson) return;
+  const p = new THREE.Group(); p.position.set(x + 0.28, 0.04, 0.2); p.rotation.y = -0.5; g.add(p);   // alguém tomando água
+  const S = SKINS[ri(SKINS.length)];
+  personBody(p, S, SHIRTS[ri(SHIRTS.length)]);
+  box(p, 0.09, 0.3, 0.09, S, -0.22, 0.6, 0);
+  const arm = new THREE.Group(); arm.position.set(0.22, 0.84, 0); p.add(arm);
+  box(arm, 0.08, 0.26, 0.08, S, 0, -0.12, 0.04);
+  box(arm, 0.08, 0.1, 0.08, 0xffffff, 0, -0.26, 0.08);                             // copinho
+  anim(lane, arm, 'x', -1.6, 0.5, 2.2, Math.random() * 6);
+}
+function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
+  const p = new THREE.Group(); p.position.set(x, 0.04, 0); g.add(p);
+  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const H = [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], ph = Math.random() * 6;
+  if (k === 0) {                                     // sentado, alcançando a ponta dos pés
+    for (const s of [-1, 1]) { box(p, 0.13, 0.12, 0.5, P, s * 0.09, 0.07, 0.12); box(p, 0.12, 0.14, 0.07, 0xffffff, s * 0.09, 0.1, 0.4); }
+    const up = new THREE.Group(); up.position.set(0, 0.12, -0.12); p.add(up);
+    box(up, 0.32, 0.34, 0.2, T, 0, 0.18, 0);
+    box(up, 0.22, 0.22, 0.22, S, 0, 0.46, 0.02);
+    box(up, 0.24, 0.07, 0.24, H, 0, 0.58, 0.01);
+    for (const s of [-1, 1]) box(up, 0.08, 0.08, 0.32, S, s * 0.2, 0.26, 0.18);
+    anim(lane, up, 'x', 0.55, 0.3, 1.6, ph);
+  } else if (k === 1) {                              // em pé, braço por cima da cabeça, inclinando pro lado
+    for (const s of [-1, 1]) { box(p, 0.13, 0.42, 0.13, P, s * 0.1, 0.24, 0); box(p, 0.14, 0.07, 0.18, 0xffffff, s * 0.1, 0.04, 0.03); }
+    const up = new THREE.Group(); up.position.set(0, 0.46, 0); p.add(up);
+    box(up, 0.34, 0.36, 0.22, T, 0, 0.2, 0);
+    box(up, 0.24, 0.24, 0.24, S, 0, 0.5, 0);
+    box(up, 0.26, 0.08, 0.26, H, 0, 0.64, -0.01);
+    box(up, 0.08, 0.42, 0.08, S, 0.16, 0.62, 0);                                   // braço esticado pra cima
+    box(up, 0.08, 0.3, 0.08, S, -0.22, 0.14, 0);
+    anim(lane, up, 'z', 0, 0.35, 1.3, ph);
+  } else {                                           // borboleta: sentado, pernas abrindo e fechando
+    box(p, 0.3, 0.1, 0.22, P, 0, 0.06, -0.05);
+    const up = new THREE.Group(); up.position.set(0, 0.1, -0.05); p.add(up);
+    box(up, 0.32, 0.34, 0.2, T, 0, 0.2, 0);
+    box(up, 0.22, 0.22, 0.22, S, 0, 0.48, 0.02);
+    box(up, 0.24, 0.07, 0.24, H, 0, 0.6, 0.01);
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Group(); leg.position.set(s * 0.1, 0.07, 0); p.add(leg);
+      box(leg, 0.26, 0.1, 0.12, P, s * 0.12, 0.02, 0.1);
+      box(leg, 0.1, 0.1, 0.12, S, s * 0.02, 0, 0.24);
+      anim(lane, leg, 'z', 0, 0.35 * s, 3, ph);
+    }
+    anim(lane, up, 'x', 0.15, 0.12, 1.5, ph);
+  }
+}
+function makeKettlePair(g, x) { // kettlebells de tamanhos diferentes
+  for (const [dx, dz, s, c] of [[-0.2, 0.12, 0.42, 0x3a3d44], [0.2, -0.12, 0.52, 0x2a2a2a], [0.22, 0.26, 0.32, 0xe67e22]]) {
+    box(g, s, s * 0.9, s, c, x + dx, 0.06 + s * 0.45, dz);
+    box(g, s * 0.16, s * 0.5, s * 0.16, c, x + dx - s * 0.3, 0.06 + s * 1.05, dz);
+    box(g, s * 0.16, s * 0.5, s * 0.16, c, x + dx + s * 0.3, 0.06 + s * 1.05, dz);
+    box(g, s * 0.76, s * 0.16, s * 0.16, c, x + dx, 0.06 + s * 1.3, dz);
+  }
+}
+const WALL_THEMES = ['rack', 'rack', 'plates', 'kettle', 'bench', 'tread'];
+// uma sequência de casas bloqueadas vira UM bloco: mesmo piso de borracha e o mesmo tipo de aparelho lado a lado
+function wallRun(g, lane, r, c0, c1, ch) {
+  const x0 = c0 - 4, x1 = c1 - 4, n = c1 - c0 + 1, cx = (x0 + x1) / 2;
+  const theme = ch === 't' ? 'tread' : ch === 'A' ? 'agua' : ch === 'L' ? 'along' : WALL_THEMES[Math.floor(hrand(r, c0, 3) * WALL_THEMES.length)];
+  const base = theme === 'along' ? MAT_COLORS[Math.floor(hrand(r, c0, 5) * MAT_COLORS.length)] : theme === 'agua' ? null : 0x26282d;
+  if (base !== null) {
+    box(g, n - 0.04, 0.05, 0.94, base, cx, 0.025, 0, false, true);
+    if (theme !== 'along') for (const z of [-0.47, 0.47]) box(g, n - 0.04, 0.055, 0.05, 0xffc61a, cx, 0.03, z, false);
+  }
+  for (let x = x0; x <= x1; x++) {
+    const k = hrand(r, x, 7);
+    if (theme === 'rack') makeDbRack(g, x);
+    else if (theme === 'plates') (x - x0) % 2 ? makeKettlePair(g, x) : makeTree(g, x, 'plates');
+    else if (theme === 'kettle') makeKettlePair(g, x);
+    else if (theme === 'bench') { if (n >= 3 && k < .3) makeBencher(g, x, lane); else makeTree(g, x, 'bench'); }
+    else if (theme === 'tread') { if (k < .5) makeTreadRunner(g, x, lane); else makeTreadmill(g, x); }
+    else if (theme === 'agua') makeWaterCooler(g, x, lane, k < .6);
+    else if (theme === 'along') makeStretcher(g, x, lane, Math.floor(k * 3));
+  }
+}
+// cenário fora da área jogável, em blocos de 4 fileiras com um tema por lado (fica agrupado, não salpicado)
+const SIDE_THEMES = ['tread', 'rack', 'along', 'mats', 'bench', 'plates'];
+function decorZone(g, lane, r) {
+  for (const side of [-1, 1]) {
+    const z = Math.floor((r + 40) / 4), theme = SIDE_THEMES[Math.floor(hrand(z, side, 11) * SIDE_THEMES.length)];
+    for (let i = 0; i < 6; i++) {
+      const x = side * (5 + i), k = hrand(r, x, 13);
+      if (i >= 3 && k < .45) continue;                                     // mais longe: vai rareando
+      if (theme === 'tread') { if (i < 2 && k < .5) makeTreadRunner(g, x, lane); else makeTreadmill(g, x); }
+      else if (theme === 'rack') makeDbRack(g, x);
+      else if (theme === 'along') { makeMat(g, x); if (i < 3 && k < .6) makeStretcher(g, x, lane, Math.floor(k * 5) % 3); }
+      else if (theme === 'mats') { if (i % 3 === 2) makeRolledMats(g, x); else makeMat(g, x); }
+      else if (theme === 'bench') { if (i === 0 && k < .5) makeBencher(g, x, lane); else makeTree(g, x, 'bench'); }
+      else { if (i === 0 && k < .4) makeLifter(g, x, lane); else if (i % 2) makeKettlePair(g, x); else makeTree(g, x, 'plates'); }
+    }
+  }
+}
+const MOVER = { RUN: ['road', .4], BIKE: ['road', .1], DB: ['road', .9], PLATES: ['road', .7], PELOTAO: ['rail', 1], TROTE: ['rail', 0] };
+const SPECIAL = { G: 'gabriel', C: 'cafe', P: 'legpress', T: 'grupo', B: 'bulgaro', E: 'esteira', R: 'rosca', S: 'supino' };
+const TALKS = { esteira: 'Da pra aumentar isso ai hein!', rosca: 'É 10 ou 12?', supino: 'Ta certo assim?' };
+// fileira do labirinto: piso, blocos de aparelhos e os personagens com fala colados no caminho
+function mazeRow(g, lane, r) {
+  const row = MAZE_MAP[r], alt = r % 2 === 0;
+  ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
+  decorZone(g, lane, r);
+  const free = ch => ch === '.' || ch === 'c';
+  for (let c = 0; c < 9;) {
+    const ch = row[c];
+    if (free(ch)) { c++; continue; }
+    const x = c - 4;
+    if (SPECIAL[ch]) {                                                   // fala: casa(s) com o personagem/objeto
+      let c1 = c; while (row[c1 + 1] === ch) c1++;
+      const kind = SPECIAL[ch], ox = (c + c1) / 2 - 4, st = STORY.find(s => s.kind === kind);
+      for (let k = c; k <= c1; k++) lane.trees.set(k - 4, 'story');
+      if (kind === 'gabriel') {
+        const m = makeGabriel(); m.position.x = ox; g.add(m);
+        m.userData.limbs.forEach(l => { if (l.m.position.y > 0.7) anim(lane, l.m, 'x', 0, 0.25, 2.2, l.ph); });
+      } else if (kind === 'cafe') makeCoffeeBar(g, ox);
+      else if (kind === 'legpress') makeLegPress(g, ox, lane);
+      else if (kind === 'grupo') makeTrainGroup(g, ox, lane);
+      else if (kind === 'bulgaro') makeBulgaro(g, ox);
+      else if (kind === 'esteira') makeTreadRunner(g, ox, lane);
+      else if (kind === 'rosca') makeLifter(g, ox, lane);
+      else makeBencher(g, ox, lane);
+      const by = BALLOON_Y[kind] ?? (kind === 'esteira' ? 1.9 : kind === 'rosca' ? BALLOON_Y.malhando : 1.35);
+      const sp = { kind: st ? kind : 'malhando', say: st ? st.say : TALKS[kind], ox, r, balloon: makeBalloon(g, lane, ox, by), done: false };
+      for (let k = c; k <= c1; k++) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gen.trig.set(`${r + dr},${k + dc - 4}`, sp);
+      for (let k = c; k <= c1; k++) gen.storyCells.set(`${r},${k - 4}`, sp);
+      c = c1 + 1; continue;
+    }
+    let c1 = c; while (c1 + 1 < 9 && !free(row[c1 + 1]) && !SPECIAL[row[c1 + 1]] && (row[c1 + 1] === ch)) c1++;
+    for (let k = c; k <= c1; k++) lane.trees.set(k - 4, 'block');
+    wallRun(g, lane, r, c, c1, ch);
+    c = c1 + 1;
+  }
+  const ci = row.indexOf('c');
+  if (ci >= 0) {                                                       // cafezinho pra pegar na casa ao lado do balcão
+    const sp = gen.trig.get(`${r},${ci - 4}`), cup = new THREE.Group(); cup.position.set(ci - 4, 0.18, 0); g.add(cup); makeMug(cup, 1.6);
+    const halo = new THREE.Mesh(HALO_GEO, haloMat); halo.position.set(ci - 4, 0.03, 0); g.add(halo);
+    sp.cup = cup; sp.halo = halo; lane.cup = cup;
+  }
 }
 function makeBulgaro(g, x) { // banco + halteres: convite pro búlgaro
   box(g, 0.4, 0.14, 0.92, 0x1f1f24, x, 0.46, 0);
@@ -830,7 +1024,7 @@ function makeTrainGroup(g, cx, lane) { // 3 pessoas treinando juntas (ocupa 2 ca
   }
 }
 // balãozinho de fala flutuando: marca o que tem frase/interação (some depois)
-const BALLOON_Y = { gabriel: 1.9, cafe: 1.6, legpress: 1.45, grupo: 1.65, bulgaro: 1.15, malhando: 1.75 };
+const BALLOON_Y = { gabriel: 1.9, cafe: 1.6, legpress: 1.6, grupo: 1.65, bulgaro: 1.15, malhando: 1.75 };
 function makeBalloon(g, lane, x, y) {
   const b = new THREE.Group(); b.position.set(x, y, 0.05); b.rotation.x = -0.55; g.add(b);
   box(b, 0.58, 0.4, 0.05, 0x1f1a14, 0, 0, -0.02, false);                  // contorno
@@ -948,6 +1142,11 @@ function planGates() {
 }
 const nearGate = (r, x) => gen.gates.get(r - 1) === x || gen.gates.get(r + 1) === x;
 function pickType(r) {
+  if (MAZE && r >= 0 && r < END) {                                   // labirinto: o mapa manda
+    const mv = MOVER[MAZE_MAP[r]];
+    if (!mv) return 'maze';
+    gen.force = mv[1]; return mv[0];
+  }
   if (gen.gates.has(r)) { gen.run = 0; gen.type = 'gate'; return 'gate'; }
   if (r <= 3 || r >= END - 2) return 'grass';
   if (gen.run > 0) { gen.run--; if (gen.gates.has(r + 1)) gen.run = 0; return gen.type; }
@@ -968,7 +1167,8 @@ function createLane(r) {
   const lane = { r, type, g, items: [], trees: new Map(), coins: new Map(), pads: new Set() };
   const alt = Math.abs(r) % 2 === 0;
 
-  if (type === 'grass' && r >= END) { // praça e prédio do CT
+  if (type === 'maze') { lane.type = 'grass'; lane.obs = new Map(); mazeRow(g, lane, r); }
+  else if (type === 'grass' && r >= END) { // praça e prédio do CT
     ground(g, alt ? 0xd6d1c6 : 0xcfcac0, alt ? 0xb9b4aa : 0xb3aea4);
     if (r > END) for (let x = MINX; x <= MAXX; x++) lane.trees.set(x, 'wall');
     if (r === END + 1) makeCT(g);
@@ -987,7 +1187,7 @@ function createLane(r) {
         const m = makeGabriel(); m.position.x = ox; g.add(m);
         m.userData.limbs.forEach((l, i) => { if (i % 2) anim(lane, l.m, 'x', 0, 0.25, 2.2, l.ph); });
       } else if (st.kind === 'cafe') makeCoffeeBar(g, ox);
-      else if (st.kind === 'legpress') makeLegPress(g, ox);
+      else if (st.kind === 'legpress') makeLegPress(g, ox, lane);
       else if (st.kind === 'grupo') makeTrainGroup(g, ox + side * 0.5, lane);
       else if (st.kind === 'bulgaro') makeBulgaro(g, ox);
     }
@@ -1011,12 +1211,13 @@ function createLane(r) {
   else if (type === 'grass') {
     ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
     box(g, 9, 0.01, 0.04, 0x3c424e, 0, 0.005, 0.5, false);
-    for (let x = -12; x <= 12; x++) {
+    if (MAZE) decorZone(g, lane, r);
+    else for (let x = -12; x <= 12; x++) {
       if (x >= MINX && x <= MAXX) continue;
       if (Math.random() < (Math.abs(x) <= 6 ? .6 : .35)) makeDecor(g, x, lane);
     }
     if (r <= -3) for (let x = MINX; x <= MAXX; x++) lane.trees.set(x, 'wall');
-    else if (r !== 0 && !(ftuePending && r < 4)) {                  // tutorial: primeiras fileiras livres
+    else if (r !== 0 && !(ftuePending && r < 4) && !MAZE) {                  // tutorial: primeiras fileiras livres
       const p = r < 4 ? .08 : .12, max = r < 4 ? 1 : 2;
       for (let x = MINX; x <= MAXX && lane.trees.size < max; x++)
         if (Math.random() < p && !(r > 0 && r < 4 && x === 0) && !nearGate(r, x)) lane.trees.set(x, pickObs());
@@ -1039,7 +1240,7 @@ function createLane(r) {
     }
   }
   else if (type === 'road') {
-    const kr = Math.random(), bikes = kr < .28 && !gen.pair, runners = kr >= .28 && kr < .56 && !gen.pair, db = kr > .8;
+    const kr = gen.force ?? Math.random(), bikes = kr < .28 && !gen.pair, runners = kr >= .28 && kr < .56 && !gen.pair, db = kr > .8;
     const dir = bikes ? -1 : (Math.random() < .5 ? 1 : -1);          // bicicletas: direita → esquerda
     if (bikes) asphalt(g);
     else {
@@ -1096,7 +1297,7 @@ function createLane(r) {
     }
   }
   else if (type === 'rail') {
-    const bikes = Math.random() < .5;
+    const bikes = gen.force !== undefined ? gen.force > .5 : Math.random() < .5;
     if (bikes) asphalt(g);                                       // asfalto da ciclovia
     else {
       ground(g, 0xf28a1f, 0xc46d14);                            // pista laranja do pelotão a pé
@@ -1111,7 +1312,7 @@ function createLane(r) {
     lane.rail = { state: 'idle', t: rnd(6, 12), train, light: lightMat, dir: 1, x: 0, len: train.userData.len, bell: 0 };
   }
   bakeTree(g);
-  gen.prev = type;
+  gen.prev = type; gen.force = undefined;
   rows.set(r, lane);
 }
 
@@ -1131,6 +1332,7 @@ function updateLane(lane, dt) {
     c.rotation.y += dt * 2.5; c.position.y = 0.12 + Math.sin(performance.now() / 250 + c.position.x) * 0.06;
     c.userData.halo.scale.setScalar(1 + Math.sin(performance.now() / 180) * 0.12);
   }
+  if (lane.cup && lane.cup.parent) { const tt = performance.now() / 1000; lane.cup.rotation.y = tt * 2; lane.cup.position.y = 0.2 + Math.sin(tt * 4) * 0.05; }
   if (lane.gate) {
     const tt = performance.now() / 1000;
     if (lane.gate.cup) { lane.gate.cup.rotation.y = tt * 2; lane.gate.cup.position.y = 0.2 + Math.sin(tt * 4) * 0.05; }
@@ -1140,7 +1342,7 @@ function updateLane(lane, dt) {
     if (lane.spin) for (const l of lane.spin.limbs) l.m.rotation.z = Math.sin(tt * 9 + l.ph) * (l.amp || 0.9);
     if (lane.anim) for (const a of lane.anim) {
       const v = a.base + Math.sin(tt * a.sp + a.ph) * a.amp;
-      if (a.k === 'y') a.m.position.y = v; else if (a.k === 'sy') a.m.scale.y = v; else a.m.rotation[a.k] = v;
+      if (a.k === 'y') a.m.position.y = v; else if (a.k === 'pz') a.m.position.z = v; else if (a.k === 'sy') a.m.scale.y = v; else a.m.rotation[a.k] = v;
     }
   }
   const wk = lane.walker;
@@ -1406,7 +1608,7 @@ function reset(keep) {
   if (!(keep && worldFresh)) {
     for (const l of rows.values()) disposeTree(l.g);
     world.clear(); rows = new Map();
-    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10, gates: planGates() };
+    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10, gates: planGates(), trig: new Map(), storyCells: new Map() };
   }
   Object.assign(player, { x: 0, z: 0, y: 0, r: 0, onLog: null, offset: 0 });
   hop = null; queue = null; score = 0; camF = 4; camX = 0; started = false;
@@ -1466,9 +1668,12 @@ function collide(kind, dx, dr, lane, cx) {
   tone(140, .1, 'square', .04, 90);
   if (navigator.vibrate) navigator.vibrate(15);
   if (kind === 'story') {                                           // objeto com fala: abre o momento, sem tontura nem desmaio
-    if (lane.gate && !lane.gate.done) startStory(lane);
+    const sp = gen.storyCells.get(`${lane.r},${cx}`);
+    if (sp) { if (!sp.done) startSpecial(sp); }
+    else if (lane.gate && !lane.gate.done) startStory(lane);
     return;
   }
+  if (kind === 'block') return;                                     // parede do labirinto: só esbarra, sem tontura
   stun();
 }
 const STUN_TIME = 1.1;
@@ -1506,6 +1711,11 @@ function startStory(lane) {
   const gt = lane.gate, st = gt.story; gt.done = true;
   beginStory(st.kind, st.say, gt.ox, lane.r, gt.balloon);
   if (st.kind === 'cafe') cafeStart(gt);
+}
+function startSpecial(sp) { // fala do labirinto
+  sp.done = true;
+  beginStory(sp.kind, sp.say, sp.ox, sp.r, sp.balloon);
+  if (sp.cup) cafeStart(sp);
 }
 function talkTo(t, r) { // alguém malhando na lateral
   t.done = true; beginStory('malhando', t.text, t.x, r, t.balloon);
@@ -1561,7 +1771,9 @@ function land() {
     }
   }
   if (nr >= END) return win();
-  if (lane.gate && lane.gate.story && !lane.gate.done && player.x === lane.gate.x) startStory(lane);
+  const sp = gen.trig.get(`${nr},${player.x}`);
+  if (sp && !sp.done) startSpecial(sp);
+  else if (lane.gate && lane.gate.story && !lane.gate.done && player.x === lane.gate.x) startStory(lane);
   else if (!story) nearTalker: for (const l of [lane, rows.get(nr - 1), rows.get(nr + 1)]) {
     if (l && l.talkers) for (const t of l.talkers) {                 // só do lado ou na frente (sem diagonal)
       const dx = Math.abs(t.x - player.x), dr = Math.abs(l.r - nr);
@@ -1909,6 +2121,7 @@ function warmup() {
   const deco = add(new THREE.Group(), 0, -8);
   OB_KINDS.forEach((k, i) => makeTree(deco, -4 + i, k));
   makeCoffee(deco, 1); makeShake(deco, 2); makeTreadmill(deco, 3); makeMat(deco, 4); makeRolledMats(deco, -5);
+  const dummy = {}; makeWaterCooler(deco, -6, dummy, true); makeStretcher(deco, -7, dummy, 0); makeLegPress(deco, 5, dummy);
   makeCT(add(new THREE.Group(), 0, -12));
   const light = new THREE.MeshLambertMaterial({ color: 0xff2020, emissive: 0x991111 }); light.userData.own = true;
   box(G, 0.2, 0.2, 0.06, light, 0, 1, -7, false);
