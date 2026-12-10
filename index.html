@@ -792,7 +792,7 @@ const STORY = [
   { kind: 'cafe', say: 'Já to indo, espera eu acabar meu cafezinho' },
   { kind: 'legpress', say: 'Espero que não seja perna hoje!' },
   { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
-  { kind: 'bulgaro', say: 'Búlgaro hoje? nem pensar!' },
+  { kind: 'bulgaro', say: 'Búlgaro na segunda? É sacanagem!' },
 ];
 function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a plataforma
   box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
@@ -929,6 +929,7 @@ function decorZone(g, lane, r) {
     }
   }
 }
+const ALONG_R = MAZE_MAP.findIndex((s, i) => i > MAZE_MAP.length - 10 && s.length === 9 && s.includes('L'));   // alongamento perto do fim
 const MOVER = { RUN: ['road', .4], BIKE: ['road', .1], DB: ['road', .9], PLATES: ['road', .7], PELOTAO: ['rail', 1], TROTE: ['rail', 0] };
 const SPECIAL = { G: 'gabriel', C: 'cafe', P: 'legpress', T: 'grupo', B: 'bulgaro', E: 'esteira', R: 'rosca', S: 'supino' };
 const TALKS = { esteira: 'Da pra aumentar isso ai hein!', rosca: 'É 10 ou 12?', supino: 'Ta certo assim?' };
@@ -952,13 +953,14 @@ function mazeRow(g, lane, r) {
       } else if (kind === 'cafe') makeCoffeeBar(g, ox);
       else if (kind === 'legpress') makeLegPress(g, ox, lane);
       else if (kind === 'grupo') makeTrainGroup(g, ox, lane);
-      else if (kind === 'bulgaro') makeBulgaro(g, ox);
+      else if (kind === 'bulgaro') makeBulgaro(g, ox, lane);
       else if (kind === 'esteira') makeTreadRunner(g, ox, lane);
       else if (kind === 'rosca') makeLifter(g, ox, lane);
       else makeBencher(g, ox, lane);
       const by = BALLOON_Y[kind] ?? (kind === 'esteira' ? 1.9 : kind === 'rosca' ? BALLOON_Y.malhando : 1.35);
       const sp = { kind: st ? kind : 'malhando', say: st ? st.say : TALKS[kind], ox, r, balloon: makeBalloon(g, lane, ox, by), done: false };
-      for (let k = c; k <= c1; k++) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gen.trig.set(`${r + dr},${k + dc - 4}`, sp);
+      const nb = kind === 'legpress' ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];   // leg press: só com a abelha do lado
+      for (let k = c; k <= c1; k++) for (const [dr, dc] of nb) gen.trig.set(`${r + dr},${k + dc - 4}`, sp);
       for (let k = c; k <= c1; k++) gen.storyCells.set(`${r},${k - 4}`, sp);
       c = c1 + 1; continue;
     }
@@ -967,6 +969,11 @@ function mazeRow(g, lane, r) {
     wallRun(g, lane, r, c, c1, ch);
     c = c1 + 1;
   }
+  if (r === ALONG_R) {                                                 // passou pela fileira: "Já pode alongar?"
+    const li = row.indexOf('L'), ox = li - 4 + 0.5;
+    const sp = { kind: 'alongar', say: 'Já pode alongar?', ox, r, balloon: makeBalloon(g, lane, ox, 1.5), done: false };
+    for (let x = MINX; x <= MAXX; x++) gen.trig.set(`${r},${x}`, sp);
+  }
   const ci = row.indexOf('c');
   if (ci >= 0) {                                                       // cafezinho pra pegar na casa ao lado do balcão
     const sp = gen.trig.get(`${r},${ci - 4}`), cup = new THREE.Group(); cup.position.set(ci - 4, 0.18, 0); g.add(cup); makeMug(cup, 1.6);
@@ -974,14 +981,35 @@ function mazeRow(g, lane, r) {
     sp.cup = cup; sp.halo = halo; lane.cup = cup;
   }
 }
-function makeBulgaro(g, x) { // banco + halteres: convite pro búlgaro
-  box(g, 0.4, 0.14, 0.92, 0x1f1f24, x, 0.46, 0);
-  box(g, 0.42, 0.04, 0.94, 0xc0392b, x, 0.37, 0, false);
-  for (const z of [-0.32, 0.32]) { box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, z); box(g, 0.56, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
-  for (const s of [-1, 1]) {
-    box(g, 0.06, 0.06, 0.36, 0xc0c6ce, x + s * 0.36, 0.12, 0.2);
-    for (const z of [0.05, 0.35]) box(g, 0.2, 0.22, 0.08, 0x2a2a2a, x + s * 0.36, 0.12, z);
+function makeBulgaro(g, x, lane) { // agachamento búlgaro: pé de trás no banco, halteres nas mãos
+  if (!lane) {                                                           // só o banco + halteres (aquecimento do 3D)
+    box(g, 0.4, 0.14, 0.92, 0x1f1f24, x, 0.46, 0);
+    box(g, 0.42, 0.04, 0.94, 0xc0392b, x, 0.37, 0, false);
+    for (const z of [-0.32, 0.32]) { box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, z); box(g, 0.56, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
+    return;
   }
+  box(g, 0.44, 0.12, 0.46, 0x1f1f24, x, 0.42, -0.24);                    // banco curto atrás
+  box(g, 0.46, 0.04, 0.48, 0xc0392b, x, 0.34, -0.24, false);
+  for (const z of [-0.4, -0.08]) { box(g, 0.08, 0.32, 0.08, 0x9aa0a8, x, 0.16, z); box(g, 0.5, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
+  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], P = 0x1f2d4a, ph = Math.random() * 6;
+  box(g, 0.14, 0.07, 0.2, 0xffffff, x + 0.1, 0.04, 0.3);                // tênis da frente no chão
+  box(g, 0.1, 0.28, 0.1, S, x + 0.1, 0.2, 0.28);                          // canela da frente
+  const rear = box(g, 0.1, 0.1, 0.34, P, x - 0.1, 0.42, -0.04); rear.rotation.x = 0.5;   // perna de trás descendo do banco
+  box(g, 0.12, 0.08, 0.16, 0xffffff, x - 0.1, 0.52, -0.28);               // peito do pé em cima do banco
+  const up = new THREE.Group(); up.position.set(x, 0, 0.12); g.add(up);   // sobe e desce
+  box(up, 0.13, 0.13, 0.3, P, 0.1, 0.4, 0.06).rotation.x = -0.35;          // coxa da frente
+  box(up, 0.3, 0.14, 0.2, P, 0, 0.5, -0.04);                              // quadril
+  box(up, 0.32, 0.34, 0.2, T, 0, 0.74, -0.04);
+  box(up, 0.24, 0.24, 0.24, S, 0, 1.03, -0.03);
+  box(up, 0.26, 0.08, 0.26, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], 0, 1.17, -0.04);
+  box(up, 0.04, 0.05, 0.02, 0x111111, -0.06, 1.04, 0.095, false);
+  box(up, 0.04, 0.05, 0.02, 0x111111, 0.06, 1.04, 0.095, false);
+  for (const s of [-1, 1]) {
+    box(up, 0.09, 0.36, 0.09, S, s * 0.21, 0.66, -0.04);                  // braços esticados
+    box(up, 0.06, 0.06, 0.22, 0xc0c6ce, s * 0.21, 0.44, -0.04, false);    // halter
+    for (const dz of [-0.1, 0.02]) box(up, 0.14, 0.14, 0.06, 0x2a2a2a, s * 0.21, 0.44, -0.04 + dz);
+  }
+  anim(lane, up, 'y', -0.06, 0.07, 2.4, ph);
 }
 function makeCoffeeBar(g, x) { // balcão do café ao lado da passagem
   box(g, 0.9, 0.62, 0.84, 0x6b4426, x, 0.31, 0);
@@ -1024,7 +1052,7 @@ function makeTrainGroup(g, cx, lane) { // 3 pessoas treinando juntas (ocupa 2 ca
   }
 }
 // balãozinho de fala flutuando: marca o que tem frase/interação (some depois)
-const BALLOON_Y = { gabriel: 1.9, cafe: 1.6, legpress: 1.6, grupo: 1.65, bulgaro: 1.15, malhando: 1.75 };
+const BALLOON_Y = { gabriel: 1.9, cafe: 1.6, legpress: 1.6, grupo: 1.65, bulgaro: 1.6, malhando: 1.75 };
 function makeBalloon(g, lane, x, y) {
   const b = new THREE.Group(); b.position.set(x, y, 0.05); b.rotation.x = -0.55; g.add(b);
   box(b, 0.58, 0.4, 0.05, 0x1f1a14, 0, 0, -0.02, false);                  // contorno
@@ -1189,7 +1217,7 @@ function createLane(r) {
       } else if (st.kind === 'cafe') makeCoffeeBar(g, ox);
       else if (st.kind === 'legpress') makeLegPress(g, ox, lane);
       else if (st.kind === 'grupo') makeTrainGroup(g, ox + side * 0.5, lane);
-      else if (st.kind === 'bulgaro') makeBulgaro(g, ox);
+      else if (st.kind === 'bulgaro') makeBulgaro(g, ox, lane);
     }
     for (let x = MINX - 1; x <= MAXX + 1; x++) {
       if (x === gx || objCells.includes(x)) continue;
@@ -1669,7 +1697,7 @@ function collide(kind, dx, dr, lane, cx) {
   if (navigator.vibrate) navigator.vibrate(15);
   if (kind === 'story') {                                           // objeto com fala: abre o momento, sem tontura nem desmaio
     const sp = gen.storyCells.get(`${lane.r},${cx}`);
-    if (sp) { if (!sp.done) startSpecial(sp); }
+    if (sp) { if (!sp.done && !(sp.kind === 'legpress' && dr)) startSpecial(sp); }
     else if (lane.gate && !lane.gate.done) startStory(lane);
     return;
   }
@@ -1703,7 +1731,7 @@ function removeObstacle(lane, cx) {
 function win() {
   state = 'win'; deadT = 0; overlayAt = 2; hop = null; queue = null;
   if (score > top) { top = score; localStorage.setItem('atv_top', top); }
-  hud(); hero.rotation.y = Math.PI; say('Já pode alongar?', 99);
+  hud(); hero.rotation.y = Math.PI; if (!MAZE) say('Já pode alongar?', 99);   // no labirinto ela já falou no alongamento
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .04), i * 120));
 }
 
@@ -1911,7 +1939,7 @@ function update(dt) {
     }
     // colisões
     const lane = rows.get(Math.round(-player.z));
-    if (safeT > 0) { safeT -= dt; hero.visible = safeT <= 0 || Math.floor(safeT * 10) % 2 === 0; }   // pisca enquanto protegida
+    if (safeT > 0) safeT -= dt;                                      // protegida logo depois da fala (sem piscar)
     if (lane && state === 'play' && !story && safeT <= 0) {          // durante a fala (e logo depois) nada bate nela
       if (lane.walker && stunT <= 0 && Math.abs(lane.walker.x - player.x) < 0.55) hitGabriel(lane);
       if (lane.type === 'road') {
