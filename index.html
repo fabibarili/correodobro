@@ -16,6 +16,25 @@
   canvas{display:block}
   #app{position:relative;margin:0 auto;height:100%;overflow:hidden;background:#2f333b}
   .hud{position:absolute;pointer-events:none;color:#fff;text-shadow:3px 3px 0 rgba(0,0,0,.35);font-weight:900}
+  #packHud{left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:2;display:flex;align-items:center;gap:8px;
+    padding:5px 13px 5px 7px;border-radius:22px;background:rgba(31,26,20,.78);border:3px solid #ffc61a;
+    font-family:"Arial Black",Arial,sans-serif;font-size:18px;letter-spacing:.5px;box-shadow:3px 3px 0 rgba(0,0,0,.3)}
+  #packHud{transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+  #packHud.off{opacity:0;transform:scale(.3)}   /* só aparece depois do 1º pacotinho */
+  #packHud.bump{animation:hudBump .55s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes hudBump{0%{transform:scale(1)}35%{transform:scale(1.35);box-shadow:0 0 22px 6px rgba(255,214,90,.9)}100%{transform:scale(1)}}
+  #packHud.full{background:linear-gradient(135deg,#ffd84d,#e0a91f);color:#3d0e14;text-shadow:none}
+  .pk{position:relative;width:24px;height:19px;border:2px solid #1f1a14;border-radius:3px;box-sizing:border-box;
+    background:linear-gradient(90deg,transparent 40%,#ffc61a 40% 60%,transparent 60%),linear-gradient(transparent 40%,#ffc61a 40% 60%,transparent 60%),#c8955a}
+  .pk:before,.pk:after{content:"";position:absolute;top:-8px;width:7px;height:6px;border:2px solid #7a1424;border-radius:50% 50% 0 50%}
+  .pk:before{left:3px;transform:rotate(20deg)}
+  .pk:after{right:3px;transform:scaleX(-1) rotate(20deg)}
+  .pkFly{position:absolute;left:0;top:0;z-index:4;pointer-events:none;filter:drop-shadow(0 0 8px #ffd84d) drop-shadow(0 0 3px #fff)}
+  #goldFlash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;
+    background:radial-gradient(circle at var(--x,50%) var(--y,50%),rgba(255,255,255,.9) 0,rgba(255,226,120,.75) 9%,rgba(255,198,26,.35) 26%,rgba(255,198,26,0) 55%)}
+  #goldFlash.go{animation:goldFlash .8s ease-out}
+  @keyframes goldFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+  body.menu #goldFlash,body.menu #packHud{display:none}
   #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     pointer-events:none;color:#fff;text-align:center;transition:opacity .25s}
   #msg.hide{opacity:0}
@@ -150,6 +169,7 @@
   .pop{position:absolute;left:0;top:0;pointer-events:none;font-family:"Arial Black",Arial,sans-serif;font-size:20px;
     color:#ffc61a;text-shadow:0 3px 0 #1f1a14,0 0 10px rgba(255,198,26,.6);white-space:nowrap;
     animation:pop .9s cubic-bezier(.2,1.4,.4,1) forwards}
+  .pop.pack{font-size:24px;color:#fff;text-shadow:0 3px 0 #3d0e14,0 0 12px rgba(255,198,26,.9);animation-duration:1.3s}
   @keyframes pop{0%{transform:translate(-50%,0) scale(.4);opacity:0}20%{transform:translate(-50%,-18px) scale(1.25);opacity:1}
     70%{opacity:1}100%{transform:translate(-50%,-60px) scale(1);opacity:0}}
   #gbubble:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;
@@ -214,6 +234,8 @@
 </script>
 <div id="app">
 <div id="bubble"></div>
+<div id="goldFlash"></div>
+<div id="packHud" class="hud off"><i class="pk"></i><span id="packNum">0/6</span></div>
 <div id="gbubble">To triste, ninguém quer treinar comigo!</div>
 <div id="ftue"><div id="ftueStage"><span id="ftueTrail"></span><span id="ftueRing"></span><span id="ftueHand">👆</span></div>
   <div id="ftueTxt"><b></b></div></div>
@@ -517,10 +539,12 @@ function makeCar() { // anilha rolando
   g.userData.len = 1.0; return g;
 }
 const SKINS = [0xf1c27d, 0xd9a066, 0xa86b3c, 0x7a4a26, 0xffdbac];
+let lastSkin = SKINS[0];
+const pickSkin = () => (lastSkin = SKINS[ri(SKINS.length)]);   // guarda a pele de quem foi criado por último
 const SHIRTS = [0xe74c3c, 0x2f7de1, 0x27ae60, 0xf39c12, 0x8e44ad, 0x1abc9c, 0xffffff, 0x222222];
 function makeRunner(limbs, ph) {
   const p = new THREE.Group();
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
   for (const s of [-1, 1]) {
     const leg = new THREE.Group(); leg.position.set(0, 0.46, s * 0.09); p.add(leg);
     box(leg, 0.13, 0.2, 0.13, P, 0, -0.08, 0);
@@ -543,7 +567,7 @@ const HERO_SCALE = 1.25;   // abelha um pouco maior dentro da fase
 const BIKE_COLORS = [0xe74c3c, 0x2f7de1, 0xffc61a, 0x27ae60, 0x8e44ad, 0xff7f50];
 function makeCyclist(limbs, wheels, ph) {
   const p = new THREE.Group();
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], F = BIKE_COLORS[ri(BIKE_COLORS.length)];
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], F = BIKE_COLORS[ri(BIKE_COLORS.length)];
   for (const wx of [-0.36, 0.36]) {
     const w = new THREE.Group(); w.position.set(wx, 0.23, 0); p.add(w);
     box(w, 0.44, 0.26, 0.05, 0x1a1a1a, 0, 0, 0);
@@ -692,7 +716,7 @@ function personBody(g, S, T) { // pernas, tronco e cabeça de alguém virado pra
 function makeLifter(g, x, lane) { // rosca direta com halteres, em cima de um colchonete
   makeMat(g, x);
   const p = new THREE.Group(); p.position.set(x, 0.04, 0); g.add(p);
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
   personBody(p, S, T);
   for (const s of [-1, 1]) {
     box(p, 0.09, 0.18, 0.09, S, s * 0.22, 0.74, 0);                       // braço
@@ -704,7 +728,7 @@ function makeLifter(g, x, lane) { // rosca direta com halteres, em cima de um co
   }
 }
 function makeBencher(g, x, lane) { // supino: deitado no banco empurrando a barra
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)];
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)];
   box(g, 0.34, 0.1, 0.84, 0x1f1f24, x, 0.36, 0);
   for (const z of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0x9aa0a8, x, 0.16, z);
   for (const s of [-1, 1]) box(g, 0.05, 0.9, 0.05, 0x9aa0a8, x + s * 0.4, 0.45, -0.32);   // suporte da barra
@@ -794,6 +818,21 @@ const STORY = [
   { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
   { kind: 'bulgaro', say: 'Búlgaro na segunda? É sacanagem!' },
 ];
+// ---------- pacotinhos: quem tem fala (menos o Gabriel) entrega um pacotinho pra abelha ----------
+const PACK_TOTAL = 6;
+const PACK_KINDS = ['esteira', 'rosca', 'legpress', 'supino', 'grupo', 'bulgaro'];
+const PACK_HAND_Y = { esteira: 0.95, rosca: 0.74, legpress: 0.62, supino: 0.62, grupo: 0.74, bulgaro: 0.72 };   // altura do ombro de quem entrega
+const GIVE = { show: 0.55, reach: 1.45, grab: 1.95, back: 2.5, lift: 3.15, end: 3.75 };   // linha do tempo da entrega (s)
+function makePack() { // pacotinho de papel kraft com fita amarela e laço vinho
+  const p = new THREE.Group();
+  box(p, 0.28, 0.2, 0.24, 0xc8955a, 0, 0.1, 0);
+  box(p, 0.29, 0.205, 0.055, 0xffc61a, 0, 0.1, 0, false);
+  box(p, 0.055, 0.205, 0.25, 0xffc61a, 0, 0.1, 0, false);
+  for (const s of [-1, 1]) { const l = box(p, 0.1, 0.05, 0.05, 0x7a1424, s * 0.055, 0.225, 0, false); l.rotation.z = s * 0.45; }
+  box(p, 0.05, 0.05, 0.06, 0x3d0e14, 0, 0.215, 0, false);
+  box(p, 0.1, 0.06, 0.012, 0xffffff, -0.07, 0.07, 0.125, false);                  // etiqueta
+  return p;
+}
 function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a plataforma
   box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
   for (const s of [-1, 1]) {
@@ -807,7 +846,7 @@ function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a 
   for (const s of [-1, 1]) { box(sl, 0.1, 0.4, 0.4, 0x2a2a2a, s * 0.4, 0.12, 0.06); box(sl, 0.06, 0.06, 0.12, 0xc0c6ce, s * 0.47, 0.12, 0.06, false); }
   box(g, 0.2, 0.06, 0.06, 0xffc61a, x, 0.12, 0.47, false);                // detalhe amarelo
   if (!lane) return;
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
   const torso = box(g, 0.32, 0.36, 0.2, T, x, 0.56, 0.38); torso.rotation.x = 0.35;          // sentado, meio deitado
   box(g, 0.22, 0.22, 0.22, S, x, 0.84, 0.48);                                                 // cabeça
   box(g, 0.24, 0.07, 0.24, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], x, 0.97, 0.49);
@@ -839,7 +878,7 @@ function makeWaterCooler(g, x, lane, withPerson) { // bebedouro: galão azul, to
   for (const [dx, dz] of [[0.18, 0.28], [-0.32, 0.3]]) box(g, 0.1, 0.12, 0.1, 0xf4f0ea, x + dx, 0.06, dz, false);
   if (!withPerson) return;
   const p = new THREE.Group(); p.position.set(x + 0.28, 0.04, 0.2); p.rotation.y = -0.5; g.add(p);   // alguém tomando água
-  const S = SKINS[ri(SKINS.length)];
+  const S = pickSkin();
   personBody(p, S, SHIRTS[ri(SHIRTS.length)]);
   box(p, 0.09, 0.3, 0.09, S, -0.22, 0.6, 0);
   const arm = new THREE.Group(); arm.position.set(0.22, 0.84, 0); p.add(arm);
@@ -849,7 +888,7 @@ function makeWaterCooler(g, x, lane, withPerson) { // bebedouro: galão azul, to
 }
 function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
   const p = new THREE.Group(); p.position.set(x, 0.04, 0); g.add(p);
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
   const H = [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], ph = Math.random() * 6;
   if (k === 0) {                                     // sentado, alcançando a ponta dos pés
     for (const s of [-1, 1]) { box(p, 0.13, 0.12, 0.5, P, s * 0.09, 0.07, 0.12); box(p, 0.12, 0.14, 0.07, 0xffffff, s * 0.09, 0.1, 0.4); }
@@ -931,6 +970,7 @@ function decorZone(g, lane, r) {
 }
 const ALONG_R = MAZE_MAP.lastIndexOf('.LL.L.LL.');   // alongamento do meio, perto do fim
 const MOVER = { RUN: ['road', .4], BIKE: ['road', .1], DB: ['road', .9], PLATES: ['road', .7], PELOTAO: ['rail', 1], TROTE: ['rail', 0] };
+const SIDE_ONLY = ['legpress', 'supino'];   // leg press e supino (barra): só ativa com a abelha do lado
 const SPECIAL = { G: 'gabriel', C: 'cafe', P: 'legpress', T: 'grupo', B: 'bulgaro', E: 'esteira', R: 'rosca', S: 'supino' };
 const TALKS = { esteira: 'Da pra aumentar isso ai hein!', rosca: 'É 10 ou 12?', supino: 'Ta certo assim?' };
 // fileira do labirinto: piso, blocos de aparelhos e os personagens com fala colados no caminho
@@ -958,8 +998,8 @@ function mazeRow(g, lane, r) {
       else if (kind === 'rosca') makeLifter(g, ox, lane);
       else makeBencher(g, ox, lane);
       const by = BALLOON_Y[kind] ?? (kind === 'esteira' ? 1.9 : kind === 'rosca' ? BALLOON_Y.malhando : 1.35);
-      const sp = { kind: st ? kind : 'malhando', say: st ? st.say : TALKS[kind], ox, r, balloon: makeBalloon(g, lane, ox, by), done: false };
-      const nb = kind === 'legpress' ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];   // leg press: só com a abelha do lado
+      const sp = { kind: st ? kind : 'malhando', who: kind, skin: lastSkin, say: st ? st.say : TALKS[kind], ox, r, balloon: makeBalloon(g, lane, ox, by), done: false };
+      const nb = SIDE_ONLY.includes(kind) ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];   // leg press / supino: só com a abelha do lado
       for (let k = c; k <= c1; k++) for (const [dr, dc] of nb) gen.trig.set(`${r + dr},${k + dc - 4}`, sp);
       for (let k = c; k <= c1; k++) gen.storyCells.set(`${r},${k - 4}`, sp);
       c = c1 + 1; continue;
@@ -991,7 +1031,7 @@ function makeBulgaro(g, x, lane) { // agachamento búlgaro: pé de trás no banc
   box(g, 0.44, 0.12, 0.46, 0x1f1f24, x, 0.42, -0.24);                    // banco curto atrás
   box(g, 0.46, 0.04, 0.48, 0xc0392b, x, 0.34, -0.24, false);
   for (const z of [-0.4, -0.08]) { box(g, 0.08, 0.32, 0.08, 0x9aa0a8, x, 0.16, z); box(g, 0.5, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
-  const S = SKINS[ri(SKINS.length)], T = SHIRTS[ri(SHIRTS.length)], P = 0x1f2d4a, ph = Math.random() * 6;
+  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = 0x1f2d4a, ph = Math.random() * 6;
   box(g, 0.14, 0.07, 0.2, 0xffffff, x + 0.1, 0.04, 0.3);                // tênis da frente no chão
   box(g, 0.1, 0.28, 0.1, S, x + 0.1, 0.2, 0.28);                          // canela da frente
   const rear = box(g, 0.1, 0.1, 0.34, P, x - 0.1, 0.42, -0.04); rear.rotation.x = 0.5;   // perna de trás descendo do banco
@@ -1030,7 +1070,7 @@ function makeTrainGroup(g, cx, lane) { // 3 pessoas treinando juntas (ocupa 2 ca
   const ph = Math.random() * 6;
   for (const [dx, dz, kind] of [[-0.62, 0.05, 'curl'], [0, -0.18, 'squat'], [0.62, 0.05, 'curl']]) {
     const p = new THREE.Group(); p.position.set(cx + dx, 0.04, dz); g.add(p);
-    const S = SKINS[ri(SKINS.length)];
+    const S = pickSkin();
     personBody(p, S, SHIRTS[ri(SHIRTS.length)]);
     if (kind === 'curl') {                                                 // rosca direta, no mesmo ritmo
       for (const s of [-1, 1]) {
@@ -1228,7 +1268,7 @@ function createLane(r) {
       else if (k < .85) makeTree(g, x, 'kettlebell');
       else makeTree(g, x, 'bench');
     }
-    lane.gate = { x: gx, story: st, ox: st ? (st.kind === 'grupo' ? ox + side * 0.5 : ox) : 0, side };
+    lane.gate = { x: gx, story: st, ox: st ? (st.kind === 'grupo' ? ox + side * 0.5 : ox) : 0, side, skin: lastSkin };
     if (st) lane.gate.balloon = makeBalloon(g, lane, lane.gate.ox, BALLOON_Y[st.kind]);   // sinaliza a fala
     if (st && st.kind === 'cafe') {                                // cafezinho pra pegar, no meio da passagem
       const cup = new THREE.Group(); cup.position.set(gx, 0.18, 0); g.add(cup); makeMug(cup, 1.6);
@@ -1438,9 +1478,12 @@ let kbHits = 0, halterHits = 0, noHit = 0, bubbleT = 0, bump = null, overlayAt =
 let save = { x: 0, r: 0 }, blinkT = 0;   // save point: último gramado onde a abelha pousou
 const $ = id => document.getElementById(id);
 const msg = $('msg'), bubble = $('bubble'), gbubble = $('gbubble');
+const packHud = $('packHud'), packNum = $('packNum'), goldFlash = $('goldFlash');
+let packsShown = 0;   // o número da HUD só sobe quando o pacotinho voando chega nela
 let gTalk = null, gTimer = 1.5;   // fala do Gabriel
 let story = null, storyK = 0, gDelay = null, nope = null, safeT = 0;   // safeT: proteção logo depois da fala   // momento da fase (câmera aproxima), resposta do Gabriel, "não" com a cabeça
 const storyFocus = new THREE.Vector3();
+let packs = 0, giveRig = null;   // pacotinhos recebidos · braço + pacotinho da entrega em andamento
 const bubblePos = new THREE.Vector3();
 
 // cena do menu: só a abelha
@@ -1629,7 +1672,11 @@ function ftueAdvance() {
 }
 function ftueEnd() { ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false; started = true; }
 
-function hud() {}   // sem contador na tela de gameplay
+function hud() {   // HUD: só a quantidade de pacotinhos
+  packNum.textContent = `${packsShown}/${PACK_TOTAL}`;
+  packHud.classList.toggle('full', packsShown >= PACK_TOTAL);
+  if (packs === 0) packHud.classList.add('off');   // nenhum pacotinho ainda: HUD escondida
+}
 
 let worldFresh = false;   // mundo montado no loading e ainda não jogado
 function reset(keep) {
@@ -1644,6 +1691,7 @@ function reset(keep) {
   stunT = 0; vanishing = []; hero.userData.stars.visible = false; hero.userData.body.rotation.z = 0;
   kbHits = 0; halterHits = 0; noHit = 0; bubbleT = 0; bump = null; bubble.classList.remove('show');
   gTalk = null; gTimer = 1.5; gbubble.classList.remove('show');
+  clearGive(); packs = 0; packsShown = 0; clearGold();
   story = null; storyK = 0; gDelay = null; nope = null; safeT = 0; heroMug.visible = false; hero.visible = true;
   for (const p of particles) scene.remove(p.m); particles = [];
   for (const f of fx) { scene.remove(f.ring); f.ring.material.dispose(); } fx = [];
@@ -1697,7 +1745,7 @@ function collide(kind, dx, dr, lane, cx) {
   if (navigator.vibrate) navigator.vibrate(15);
   if (kind === 'story') {                                           // objeto com fala: abre o momento, sem tontura nem desmaio
     const sp = gen.storyCells.get(`${lane.r},${cx}`);
-    if (sp) { if (!sp.done && !(sp.kind === 'legpress' && dr)) startSpecial(sp); }
+    if (sp) { if (!sp.done && !(SIDE_ONLY.includes(sp.who) && dr)) startSpecial(sp); }
     else if (lane.gate && !lane.gate.done) startStory(lane);
     return;
   }
@@ -1737,26 +1785,197 @@ function win() {
 
 function startStory(lane) {
   const gt = lane.gate, st = gt.story; gt.done = true;
-  beginStory(st.kind, st.say, gt.ox, lane.r, gt.balloon);
+  beginStory(st.kind, st.say, gt.ox, lane.r, gt.balloon, { who: st.kind, skin: gt.skin });
   if (st.kind === 'cafe') cafeStart(gt);
 }
 function startSpecial(sp) { // fala do labirinto
   sp.done = true;
-  beginStory(sp.kind, sp.say, sp.ox, sp.r, sp.balloon);
+  beginStory(sp.kind, sp.say, sp.ox, sp.r, sp.balloon, { who: sp.who, skin: sp.skin });
   if (sp.cup) cafeStart(sp);
 }
 function talkTo(t, r) { // alguém malhando na lateral
   t.done = true; beginStory('malhando', t.text, t.x, r, t.balloon);
 }
-function beginStory(kind, text, ox, r, balloon) {
+function beginStory(kind, text, ox, r, balloon, o = {}) {
   queue = null; if (balloon) balloon.visible = false;                // balãozinho some: já conversou
-  story = { t: 0, dur: STORY_TIME, kind, ox, z: -r };
+  const give = PACK_KINDS.includes(o.who) && packs < PACK_TOTAL;      // essa pessoa entrega um pacotinho
+  story = { t: 0, dur: give ? GIVE.end : STORY_TIME, kind, ox, z: -r };
   const dx = ox - player.x, dr = r - player.r;                       // vira pro objeto (do lado ou na frente)
   if (Math.abs(dx) >= Math.abs(dr)) face(Math.sign(dx), 0); else face(0, Math.sign(dr));
-  say(text, STORY_TIME + 0.2);
+  if (give) startGive(o.who, o.skin ?? SKINS[0], ox, r);
+  say(text, give ? GIVE.reach + 0.3 : STORY_TIME + 0.2);
   tone(660, .08, 'triangle', .04); setTimeout(() => tone(880, .1, 'triangle', .04), 90);
   if (kind === 'gabriel') gDelay = { t: 1.3, x: ox, r };                                     // Gabriel responde
   if (kind === 'bulgaro') nope = { t: 0, base: hero.rotation.y };                            // balança a cabeça
+}
+// entrega do pacotinho: o braço de quem fala estica com o pacote, a abelha pega, mostra e guarda
+function startGive(who, skin, ox, r) {
+  const span = who === 'grupo' ? 0.62 : 0.3;                         // grupo: quem está mais perto da abelha entrega
+  const sh = new THREE.Vector3(ox + Math.max(-span, Math.min(span, player.x - ox)), PACK_HAND_Y[who] ?? 0.74,
+    -r + Math.max(-0.28, Math.min(0.28, player.z + r)));
+  const dir = new THREE.Vector3(sh.x - player.x, 0, sh.z - player.z).normalize();
+  const meet = new THREE.Vector3(player.x, 0.86, player.z).addScaledVector(dir, 0.5);   // na frente da abelha
+  const arm = new THREE.Mesh(GEO, mat(skin)), hand = new THREE.Mesh(GEO, mat(skin)), pack = makePack();
+  arm.castShadow = hand.castShadow = true; hand.scale.setScalar(0.12);
+  arm.visible = hand.visible = pack.visible = false;
+  scene.add(arm, hand, pack);
+  giveRig = { arm, hand, pack, sh, meet, h: sh.clone(), grabbed: false, faced: false, counted: false, spark: 0 };
+}
+function clearGive() {
+  if (!giveRig) return;
+  scene.remove(giveRig.arm, giveRig.hand, giveRig.pack); giveRig = null;
+  const body = hero.userData.body; body.rotation.x = 0; body.position.y = 0;
+}
+function countPack() {
+  if (!giveRig || giveRig.counted) return;
+  giveRig.counted = true; packs = Math.min(PACK_TOTAL, packs + 1);
+  const n = packs;
+  packHud.classList.remove('off');   // 1º pacotinho: a HUD entra enquanto ele voa até ela
+  bubblePos.set(player.x, 2.1, player.z).project(camera);
+  const sx = (bubblePos.x + 1) / 2 * VW, sy = (1 - bubblePos.y) / 2 * VH;
+  const pk = packHud.querySelector('.pk');                                           // posição sem a escala da entrada da HUD
+  const tx = packHud.offsetLeft + pk.offsetLeft + pk.offsetWidth / 2, ty = packHud.offsetTop + pk.offsetTop + pk.offsetHeight / 2;
+  const fly = document.createElement('div'); fly.className = 'pkFly'; fly.innerHTML = '<i class="pk"></i>';
+  app.appendChild(fly);
+  const mx = (sx + tx) / 2 + 40, my = Math.min(sy, ty) - 60;                        // arco por cima
+  fly.animate([
+    { transform: `translate(${sx - 12}px,${sy - 10}px) scale(.4) rotate(0deg)`, opacity: 0 },
+    { transform: `translate(${sx - 12}px,${sy - 30}px) scale(2) rotate(-12deg)`, opacity: 1, offset: .25 },
+    { transform: `translate(${mx - 12}px,${my - 10}px) scale(1.5) rotate(160deg)`, offset: .6 },
+    { transform: `translate(${tx - 12}px,${ty - 10}px) scale(1) rotate(360deg)`, opacity: 1 },
+  ], { duration: 850, easing: 'cubic-bezier(.45,0,.3,1)' }).onfinish = () => {
+    fly.remove();
+    packsShown = Math.max(packsShown, n); hud();
+    packHud.classList.remove('bump'); void packHud.offsetWidth; packHud.classList.add('bump');
+    tone(1319, .08, 'square', .035); setTimeout(() => tone(1760, .12, 'square', .03), 60);
+    if (n === PACK_TOTAL) {
+      const el = document.createElement('div'); el.className = 'pop pack'; el.textContent = 'TODOS OS PACOTINHOS!';
+      el.style.left = (VW / 2) + 'px'; el.style.top = (VH * 0.3) + 'px';
+      app.appendChild(el); setTimeout(() => el.remove(), 1300);
+    }
+  };
+}
+// ---------- momento dourado: quando a abelha pega o pacotinho ----------
+const goldAdd = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+const BEAM_GEO = new THREE.CylinderGeometry(0.5, 0.62, 16, 20, 1, true);
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffe066, ...goldAdd });
+const sparkMatW = new THREE.MeshBasicMaterial({ color: 0xfff6d0, ...goldAdd });
+let gold = [];
+function ownMat(color, opacity, side) {
+  const m = new THREE.MeshBasicMaterial({ color, opacity, side: side || THREE.FrontSide, ...goldAdd }); m.userData.own = true; return m;
+}
+function goldBurst(pack) {
+  const x = player.x, z = player.z;
+  const beam = new THREE.Mesh(BEAM_GEO, ownMat(0xffc61a, 0, THREE.DoubleSide)); beam.position.set(x, 8, z); scene.add(beam);
+  gold.push({ kind: 'beam', m: beam, t: 0, life: 1.4 });
+  for (let i = 0; i < 3; i++) {                                                    // ondas douradas no chão
+    const ring = new THREE.Mesh(HALO_GEO, ownMat(i ? 0xffe680 : 0xffffff, 0)); ring.position.set(x, 0.04, z); scene.add(ring);
+    gold.push({ kind: 'ring', m: ring, t: -i * 0.14, life: 0.8 });
+  }
+  for (let i = 0; i < 26; i++) {                                                   // faíscas subindo em espiral
+    const m = new THREE.Mesh(GEO, i % 3 ? sparkMat : sparkMatW); scene.add(m);
+    const sz = rnd(0.06, 0.13); m.scale.setScalar(sz); m.rotation.set(rnd(0, 3), rnd(0, 3), 0);
+    gold.push({ kind: 'spark', m, t: -rnd(0, 0.35), life: rnd(0.9, 1.4), a: rnd(0, 6.28), r: rnd(0.35, 0.8),
+      w: rnd(5, 8) * (i % 2 ? 1 : -1), vy: rnd(1.6, 3), sz, x, z });
+  }
+  for (let i = 0; i < 6; i++) {                                                    // estrelinhas em volta do pacote
+    const st = new THREE.Group(); scene.add(st);
+    box(st, 0.22, 0.05, 0.05, sparkMatW, 0, 0, 0, false); box(st, 0.05, 0.22, 0.05, sparkMatW, 0, 0, 0, false);
+    gold.push({ kind: 'star', m: st, t: -i * 0.08, life: 0.7, pack, a: i / 6 * 6.28 });
+  }
+  const glow = new THREE.Mesh(GEO, ownMat(0xffd84d, 0.6)); glow.scale.set(0.42, 0.36, 0.4); glow.position.y = 0.1;
+  pack.add(glow); gold.push({ kind: 'glow', m: glow, t: 0, life: GIVE.end - GIVE.grab });
+  goldFlash.style.setProperty('--x', ((bubblePos.set(x, 0.9, z).project(camera).x + 1) / 2 * 100) + '%');
+  goldFlash.style.setProperty('--y', ((1 - bubblePos.y) / 2 * 100) + '%');
+  goldFlash.classList.remove('go'); void goldFlash.offsetWidth; goldFlash.classList.add('go');
+  shake = .1;
+  [1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .045), i * 55));   // brilho sonoro
+  setTimeout(() => tone(2637, .35, 'sine', .03, 3136), 240);
+}
+function updateGold(dt) {
+  for (let i = gold.length - 1; i >= 0; i--) {
+    const f = gold[i]; f.t += dt;
+    if (f.t < 0) { f.m.visible = false; continue; }
+    f.m.visible = true;
+    const k = Math.min(1, f.t / f.life);
+    if (f.kind === 'beam') {
+      f.m.scale.set(0.3 + k * 1.1, 1, 0.3 + k * 1.1); f.m.rotation.y += dt * 3;
+      f.m.material.opacity = 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.2));
+    } else if (f.kind === 'ring') {
+      f.m.scale.setScalar(0.5 + k * 4.2); f.m.material.opacity = 0.95 * (1 - k);
+    } else if (f.kind === 'spark') {
+      f.a += f.w * dt; const r = f.r * (1 + k * 0.6);
+      f.m.position.set(f.x + Math.cos(f.a) * r, 0.2 + f.t * f.vy, f.z + Math.sin(f.a) * r);
+      f.m.rotation.y += dt * 8; f.m.scale.setScalar(f.sz * (1 - k * k) + 0.001);
+    } else if (f.kind === 'star') {
+      const p = f.pack.position, a = f.a + f.t * 4, r = 0.25 + k * 0.45;
+      f.m.position.set(p.x + Math.cos(a) * r, p.y + 0.15 + k * 0.4, p.z + Math.sin(a) * r);
+      f.m.rotation.z += dt * 10; f.m.scale.setScalar(Math.sin(Math.PI * k) * 1.2 + 0.001);
+    } else if (f.kind === 'glow') {
+      f.m.material.opacity = (0.35 + Math.sin(f.t * 18) * 0.25) * (1 - k * 0.5);
+      f.m.scale.set(0.42 + Math.sin(f.t * 9) * 0.04, 0.36, 0.4);
+    }
+    if (k >= 1) { removeGold(f); gold.splice(i, 1); }
+  }
+}
+function removeGold(f) {
+  f.m.parent && f.m.parent.remove(f.m);
+  if (f.m.material && f.m.material.userData.own) f.m.material.dispose();
+}
+function clearGold() { for (const f of gold) removeGold(f); gold = []; }
+const _gv = new THREE.Vector3(), _gf = new THREE.Vector3();
+const easeOutBack = x => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
+function updateGive(dt, t) {
+  const g = giveRig, body = hero.userData.body, { arm, hand, pack, sh, meet } = g;
+  const seg = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  const tt = performance.now() / 1000;
+  // mão de quem entrega: aparece, estica até a abelha e depois volta
+  if (t < GIVE.grab) g.h.lerpVectors(sh, meet, easeOutBack(seg(GIVE.show, GIVE.reach)));
+  else g.h.lerpVectors(meet, sh, seg(GIVE.grab + 0.05, GIVE.back) ** 2);
+  const showArm = t >= GIVE.show && t < GIVE.back;
+  arm.visible = hand.visible = showArm;
+  if (showArm) {
+    const len = Math.max(0.05, sh.distanceTo(g.h));
+    arm.position.lerpVectors(sh, g.h, 0.5); arm.lookAt(g.h); arm.scale.set(0.085, 0.085, len);
+    hand.position.copy(g.h);
+    if (t < GIVE.grab) hand.position.y += Math.sin(tt * 9) * 0.015 * seg(GIVE.reach - 0.2, GIVE.reach);   // balança oferecendo
+  }
+  // abelha: inclina pra pegar, pega, vira pra câmera e levanta o pacotinho
+  const lean = seg(GIVE.reach - 0.15, GIVE.grab) * (1 - seg(GIVE.grab + 0.1, GIVE.back));
+  body.rotation.x = -0.32 * lean;
+  if (!g.grabbed && t >= GIVE.grab) {
+    g.grabbed = true; body.scale.set(1.25, 0.75, 1.25);
+    for (let i = 0; i < 12; i++) spawnParticle(i % 3 ? 0xffc61a : 0xfff2b0);
+    goldBurst(pack);
+  }
+  if (g.grabbed && !g.faced && t >= GIVE.back - 0.15) { g.faced = true; face(0, -1); }   // mostra pra câmera
+  const hopK = seg(GIVE.back, GIVE.lift);
+  body.position.y = Math.sin(Math.PI * hopK) * 0.35;                // pulinho de alegria
+  if (t >= GIVE.show) pack.visible = true;
+  const pop = seg(GIVE.show, GIVE.show + 0.3);
+  if (!g.grabbed) {                                                  // em cima da mão de quem entrega
+    pack.position.copy(g.h); pack.position.y += 0.06;
+    pack.rotation.y = Math.sin(tt * 3) * 0.25;
+    pack.scale.setScalar(Math.max(0.001, pop < 1 ? easeOutBack(pop) : 1));
+  } else {                                                           // com a abelha: no peito, depois acima da cabeça
+    const ry = hero.rotation.y;
+    _gf.set(-Math.sin(ry), 0, -Math.cos(ry));
+    _gv.set(hero.position.x, 0.95 + body.position.y * HERO_SCALE, hero.position.z).addScaledVector(_gf, 0.52);
+    const up = seg(GIVE.back, GIVE.lift);
+    _gv.y += up * 1.1; _gv.addScaledVector(_gf, -up * 0.52);
+    pack.position.lerp(_gv, Math.min(1, dt * 18));
+    pack.rotation.y += dt * (2 + up * 10);
+    const gone = seg(GIVE.lift + 0.05, GIVE.end - 0.15);             // some dentro da abelha
+    pack.scale.setScalar(Math.max(0.001, (1 + up * 0.35) * (1 - gone * gone)));
+    if (gone > 0) {
+      if (!g.counted) {
+        countPack(); shake = .06;
+        for (let i = 0; i < 14; i++) spawnParticle(i % 3 ? 0xffc61a : 0xffffff);
+        [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, .12, 'square', .035), i * 70));
+      }
+      pack.position.y -= gone * 0.6;
+    }
+  }
 }
 function cafeStart(gt) {                                                                     // pega o cafezinho
   gt.cup.parent.remove(gt.cup); disposeTree(gt.cup); gt.halo.parent.remove(gt.halo);
@@ -1769,6 +1988,7 @@ function endStory() {
     for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? 0x6b4426 : 0xffc61a);
     tone(784, .08, 'square', .035); setTimeout(() => tone(1175, .14, 'square', .035), 80);
   }
+  if (giveRig) { countPack(); clearGive(); }
   story = null; face(0, 1);
   safeT = 1.5;                                                       // segue protegida enquanto a câmera volta e pra sair do caminho
 }
@@ -1857,6 +2077,7 @@ function die(type) {
 // volta pro save point anterior depois da animação de morte
 function respawn() {
   if (story) { heroMug.visible = false; story = null; }
+  if (giveRig) { countPack(); clearGive(); }
   Object.assign(player, { x: save.x, z: -save.r, y: 0, r: save.r, onLog: null, offset: 0 });
   state = 'play'; hop = null; queue = null; stunT = 0; bump = null; noHit = 0;
   hero.rotation.set(0, 0, 0); hero.visible = true;
@@ -1913,7 +2134,7 @@ function showMsg(kind) {
   msg.innerHTML = kind === 'ready'
     ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Chegue até o CT · Toque: pular · Deslize: mudar direção</small>'
     : kind === 'win'
-    ? `<h1>CHEGOU NO CT!</h1>`
+    ? `<h1>CHEGOU NO CT!</h1><small>📦 ${packs}/${PACK_TOTAL} pacotinhos</small>`
     : `<h1>${score}</h1>`;
   msg.classList.remove('hide');
   if (kind !== 'ready') { bubble.classList.remove('show'); bubbleT = 0; gbubble.classList.remove('show'); gTalk = null; }
@@ -2032,6 +2253,7 @@ function update(dt) {
       if (lift > 0.95 && !story.glug) { story.glug = true; tone(190, .1, 'sine', .05, 140); }
       if (lift < 0.5) story.glug = false;
     }
+    if (giveRig) updateGive(dt, story.t);
     if (story.t >= story.dur) endStory();
   }
   if (nope) {
@@ -2073,11 +2295,12 @@ function update(dt) {
     bubble.style.left = Math.max(4, Math.min(VW - bubble.offsetWidth - 4, bx)) + 'px';
     bubble.style.top = Math.min(VH - bubble.offsetHeight - 4, by) + 'px';
   }
-  const flap = (hop || (state === 'dead' && deathType === 'slow')) ? 60 : 14;
+  const flap = (hop || (state === 'dead' && deathType === 'slow') || (giveRig && story && story.t > GIVE.reach - 0.2 && story.t < GIVE.lift)) ? 60 : 14;
   const wa = state === 'dead' && deathType !== 'slow' ? 0 : Math.sin(performance.now() / 1000 * flap) * 0.6;
   for (const w of hero.userData.wings) w.rotation.z = w.userData.s * (0.25 + wa);
 
   updateFx(dt);
+  updateGold(dt);
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.life -= dt; p.vy -= 14 * dt;
     p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
@@ -2095,7 +2318,7 @@ function update(dt) {
   if (story) storyFocus.set((player.x + story.ox) / 2, 0, (player.z + story.z) / 2 + 0.6);
   if (storyK > 0.001) {
     target.lerp(storyFocus, storyK);
-    const z = 1 + storyK * 0.75;
+    const z = 1 + storyK * (giveRig ? 1.0 : 0.75);
     if (Math.abs(camera.zoom - z) > 1e-4) { camera.zoom = z; camera.updateProjectionMatrix(); }
   } else if (camera.zoom !== 1) { camera.zoom = 1; camera.updateProjectionMatrix(); }
   camera.position.copy(target).add(CAM_OFF);
