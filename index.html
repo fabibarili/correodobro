@@ -144,6 +144,15 @@
     65%{transform:translate(-50%,40px) scale(.9);opacity:1}80%,100%{transform:translate(-50%,44px);opacity:0}}
   @keyframes ringD{0%,10%{opacity:0;transform:translateY(-30px) scale(.4)}14%{opacity:1;transform:translateY(-30px) scale(.6)}40%,100%{opacity:0;transform:translateY(-30px) scale(1.6)}}
   @keyframes trailD{0%,12%{opacity:0;transform:rotate(90deg) scaleX(0)}16%{opacity:1}65%{opacity:1;transform:rotate(90deg) scaleX(1)}85%,100%{opacity:0;transform:rotate(90deg) scaleX(1)}}
+  /* deslizar pra cima (olhar pra frente) */
+  #ftue.up #ftueTrail{left:50%;top:96px;width:84px;margin-left:0}
+  #ftue.up #ftueHand{animation:swU 1.5s ease-in-out infinite}
+  #ftue.up #ftueRing{animation:ringU 1.5s ease-out infinite}
+  #ftue.up #ftueTrail{animation:trailU 1.5s ease-in-out infinite}
+  @keyframes swU{0%{transform:translate(-50%,44px);opacity:0}12%{transform:translate(-50%,40px) scale(.9);opacity:1}
+    65%{transform:translate(-50%,-26px) scale(.9);opacity:1}80%,100%{transform:translate(-50%,-30px);opacity:0}}
+  @keyframes ringU{0%,10%{opacity:0;transform:translateY(40px) scale(.4)}14%{opacity:1;transform:translateY(40px) scale(.6)}40%,100%{opacity:0;transform:translateY(40px) scale(1.6)}}
+  @keyframes trailU{0%,12%{opacity:0;transform:rotate(-90deg) scaleX(0)}16%{opacity:1}65%{opacity:1;transform:rotate(-90deg) scaleX(1)}85%,100%{opacity:0;transform:rotate(-90deg) scaleX(1)}}
   #ftue.ok #ftueHand{animation:tapH 1s ease-in-out infinite}
   #ftueTxt{margin-top:6px;padding:9px 16px 8px;max-width:calc(100% - 32px);box-sizing:border-box;text-align:center;
     background:#fff;color:#1f1a14;border:4px solid #1f1a14;border-radius:16px;box-shadow:0 5px 0 #1f1a14}
@@ -1589,20 +1598,31 @@ function updateIntro(dt) {
 }
 function startGame() {
   audio(); document.body.classList.remove('menu');
-  state = 'ready'; ftuePending = FTUE_ON; reset(true); msg.classList.add('hide');
+  state = 'ready'; ftuePending = FTUE_ON && !ftueDone; reset(true); msg.classList.add('hide');
   drop = { t: 0 }; player.y = 6;                                    // abelha cai do céu na fase
   setTimeout(() => fadeEl.classList.remove('on'), 60);
 }
 menuEl.addEventListener('click', startIntro);   // toque em qualquer lugar do menu
 
-// ---------- FTUE: ensina pros lados, depois pra trás e pra frente (sai da área de treino) ----------
-const FTUE_ON = false;     // tutorial desligado por enquanto (true liga de novo)
+// ---------- FTUE: ensina a virar (deslizar) e andar (tocar), depois sai da área de treino pra frente ----------
+const FTUE_ON = true;      // tutorial ligado (false desliga)
 let ftuePending = false;   // ligado a cada COMEÇAR
-const FTUE_STEPS = [
-  { dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
-  { dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
-  { dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
-  { dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra frente pra começar!', exitR: 2 }, // só termina ao sair da área
+let ftueDone = false;      // já completou o tutorial: só mostra 1x por acesso à página
+// celular: deslize só vira, toque anda · computador: controle antigo (seta/deslize com mouse já anda pro lado)
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+// turn: deslize só vira a abelha · go: toque anda pra onde ela está olhando
+const FTUE_STEPS = !TOUCH ? [
+  { act: 'go', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
+  { act: 'go', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
+  { act: 'go', dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
+  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra frente pra começar!', exitR: 2 }, // só termina ao sair da área
+] : [
+  { act: 'turn', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita pra virar' },
+  { act: 'go', dx: 1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar' },
+  { act: 'turn', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda pra virar' },
+  { act: 'go', dx: -1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar' },
+  { act: 'turn', dx: 0, dr: 1, g: 'up', hand: '👆', txt: 'Deslize pra cima pra virar' },
+  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra começar!', exitR: 2 }, // só termina ao sair da área
 ];
 // área de treino pontilhada 3x3 (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
 const AREA = { x0: -1.5, x1: 1.5, z0: 1.5, z1: -1.5 };
@@ -1667,7 +1687,7 @@ function ftueNope() { ftueEl.classList.remove('nope'); void ftueEl.offsetWidth; 
 function ftueAdvance() {
   tone(784, .08, 'square', .035); setTimeout(() => tone(1047, .12, 'square', .035), 70);
   if (++ftue.step < FTUE_STEPS.length) return ftueShow();
-  ftuePending = false;
+  ftuePending = false; ftueDone = true;
   ftueEnd();
 }
 function ftueEnd() { ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false; started = true; }
@@ -1695,7 +1715,7 @@ function reset(keep) {
   story = null; storyK = 0; gDelay = null; nope = null; safeT = 0; heroMug.visible = false; hero.visible = true;
   for (const p of particles) scene.remove(p.m); particles = [];
   for (const f of fx) { scene.remove(f.ring); f.ring.material.dispose(); } fx = [];
-  hero.rotation.set(0, 0, 0); hero.scale.setScalar(HERO_SCALE); hero.visible = true;
+  hero.rotation.set(0, 0, 0); hero.scale.setScalar(HERO_SCALE); hero.visible = true; dir = [0, 1];
   drop = null; ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false;
   ensureRows(); hud(); worldFresh = true;
 }
@@ -1705,7 +1725,9 @@ function ensureRows() {
 }
 
 // ---------- movimento ----------
+let dir = [0, 1];   // pra onde a abelha está olhando: o toque anda pra lá
 function face(dx, dr) {
+  dir = [dx, dr];
   hero.rotation.y = dr > 0 ? 0 : dr < 0 ? Math.PI : dx > 0 ? -Math.PI / 2 : Math.PI / 2;
 }
 function move(dx, dr) {
@@ -1713,7 +1735,7 @@ function move(dx, dr) {
   if (story) return;                                                // momento da fase: abelha falando
   if (ftue && !ftue.doneT && !hop) {                                // tutorial: só aceita o gesto pedido
     const s = FTUE_STEPS[ftue.step];
-    if (dx !== s.dx || dr !== s.dr) return ftueNope();
+    if (s.act !== 'go' || dx !== s.dx || dr !== s.dr) return ftueNope();
     if (s.exitR !== undefined && ftueGate.visible) {                 // abre o cercado no 1º passo pra frente
       ftueGate.visible = false; tone(523, .08, 'square', .03); setTimeout(() => tone(784, .1, 'square', .03), 60);
     }
@@ -1721,7 +1743,7 @@ function move(dx, dr) {
   if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
   if (state !== 'play') return;
   if (stunT > 0) return;
-  if (hop) { if (!ftue) queue = [dx, dr]; return; }
+  if (hop) { if (!ftue) queue = [dx, dr]; return; }                // anda de novo ao pousar
   if (!ftue) started = true;
   face(dx, dr); nope = null;
   const nr = player.r + dr, lane = rows.get(nr);
@@ -1734,6 +1756,19 @@ function move(dx, dr) {
   hop = { t: 0, fx: player.x, fz: player.z, fy: player.y, tx, tz: -nr, nr };
   player.onLog = null;
   tone(260, .08, 'sawtooth', .03, 360);
+}
+// deslizar: só vira a abelha, sem sair da casa
+function turn(dx, dr) {
+  if (drop || story) return;
+  const s = ftue && !ftue.doneT ? FTUE_STEPS[ftue.step] : null;
+  if (s && (hop || s.act !== 'turn' || dx !== s.dx || dr !== s.dr)) return ftueNope();
+  if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
+  if (state !== 'play' || stunT > 0) return;
+  if (dx === dir[0] && dr === dir[1] && !s) return;
+  face(dx, dr); nope = null;
+  if (queue) queue = [dx, dr];                                      // toque na fila segue a nova direção
+  tone(420, .05, 'square', .025, 520);
+  if (s) ftueAdvance();
 }
 
 function say(text, dur = 2.6) {
@@ -2030,7 +2065,7 @@ function land() {
   }
   if (ftue && !ftue.doneT) {
     const s = FTUE_STEPS[ftue.step];
-    if (s.exitR === undefined || player.r >= s.exitR) ftueAdvance();
+    if (s.act === 'go' && (s.exitR === undefined || player.r >= s.exitR)) ftueAdvance();
   }
   if (queue) { const q = queue; queue = null; move(q[0], q[1]); }
 }
@@ -2080,7 +2115,7 @@ function respawn() {
   if (giveRig) { countPack(); clearGive(); }
   Object.assign(player, { x: save.x, z: -save.r, y: 0, r: save.r, onLog: null, offset: 0 });
   state = 'play'; hop = null; queue = null; stunT = 0; bump = null; noHit = 0;
-  hero.rotation.set(0, 0, 0); hero.visible = true;
+  hero.rotation.set(0, 0, 0); hero.visible = true; dir = [0, 1];
   hero.userData.body.scale.set(1, 1, 1); hero.userData.body.rotation.z = 0; hero.userData.stars.visible = false;
   bubble.classList.remove('show'); bubbleT = 0;
   camF = Math.min(camF, save.r + 4);                                 // câmera recua até o save point
@@ -2096,12 +2131,14 @@ function spawnParticle(c, px = player.x, pz = player.z) {
 
 // ---------- input ----------
 function press() { if (state === 'play' || state === 'ready') pressing = true; }
-function input(dx, dr) {
+// celular: toque (sem dx) anda pra onde a abelha está olhando, deslize (dx, dr) só vira
+// computador (walk): seta/clique/arrasto anda direto pro lado, como antes
+function input(dx, dr, walk) {
   pressing = false;
   if (state === 'menu') return;
   if (state === 'dead') return;                                     // volta sozinha pro save point
   if (state === 'win') { if (deadT > overlayAt) { state = 'ready'; reset(); msg.classList.add('hide'); } return; }
-  move(dx, dr);
+  if (walk) move(dx, dr); else if (dx === undefined) move(dir[0], dir[1]); else turn(dx, dr);
 }
 let ts = null;
 addEventListener('touchstart', e => {
@@ -2114,7 +2151,7 @@ addEventListener('touchend', e => {
   if (inMenu()) return;
   e.preventDefault(); if (!ts) return;
   const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y; ts = null;
-  if (Math.hypot(dx, dy) < 25) input(0, 1);
+  if (Math.hypot(dx, dy) < 25) input();
   else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0);
   else input(0, dy < 0 ? 1 : -1);
 }, { passive: false });
@@ -2122,17 +2159,18 @@ let ms = null;
 addEventListener('mousedown', e => { if (inMenu()) return; audio(); ms = { x: e.clientX, y: e.clientY }; press(); });
 addEventListener('mouseup', e => {
   if (!ms) return; const dx = e.clientX - ms.x, dy = e.clientY - ms.y; ms = null;
-  if (Math.hypot(dx, dy) < 25) input(0, 1);
-  else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0);
-  else input(0, dy < 0 ? 1 : -1);
+  if (Math.hypot(dx, dy) < 25) input(0, 1, true);
+  else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0, true);
+  else input(0, dy < 0 ? 1 : -1, true);
 });
+// computador: setas/WASD andam direto pro lado (como antes) · Espaço anda pra frente
 const KEYS = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] };
 addEventListener('keydown', e => { if (inMenu()) { if (state === 'menu' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); startIntro(); } return; } if (KEYS[e.code] && !e.repeat) { audio(); press(); e.preventDefault(); } });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) input(k[0], k[1]); });
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) input(k[0], k[1], true); });
 
 function showMsg(kind) {
   msg.innerHTML = kind === 'ready'
-    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Chegue até o CT · Toque: pular · Deslize: mudar direção</small>'
+    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Chegue até o CT · ' + (TOUCH ? 'Deslize: virar · Toque: andar' : 'Toque: pular · Deslize: mudar direção') + '</small>'
     : kind === 'win'
     ? `<h1>CHEGOU NO CT!</h1><small>📦 ${packs}/${PACK_TOTAL} pacotinhos</small>`
     : `<h1>${score}</h1>`;
@@ -2390,7 +2428,7 @@ async function boot() {
   const imgs = [...document.querySelectorAll('#logo,#beeImg')].map(i => i.decode ? i.decode().catch(() => {}) : 0);
   const font = document.fonts ? document.fonts.load('40px "DropShadeMelt"').catch(() => {}) : 0;
   await nextFrame();
-  ftuePending = FTUE_ON; reset();                                   // fase já montada pro 1º COMEÇAR
+  ftuePending = FTUE_ON && !ftueDone; reset();                                   // fase já montada pro 1º COMEÇAR
   LOAD.set(0.62, 'Aquecendo a abelha…');
   await nextFrame();
   warmup();
