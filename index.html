@@ -269,7 +269,7 @@ const MAZE_MAP = [
   'RUN', 'BIKE',
   '.........', '###.#.###', '#A..#..A#', '####B.###',
   'PELOTAO',
-  '.........', '.LL...LL.', '.LL.#.LL.', '#...#...#', '#.#####.#', '#.......#', '.........', '.........',
+  '.........', '.LL...LL.', '.LL.L.LL.', 'L...L...L', 'L.LLLLL.L', 'L.......L', '.........', '.........',   // final: só gente alongando
 ];
 const END = +new URLSearchParams(location.search).get('fim') || (MAZE ? MAZE_MAP.length : 55);   // linha em frente ao CT (fim da fase)
 const CAM_OFF = new THREE.Vector3(1.3, 10, 6.8);
@@ -929,7 +929,7 @@ function decorZone(g, lane, r) {
     }
   }
 }
-const ALONG_R = MAZE_MAP.findIndex((s, i) => i > MAZE_MAP.length - 10 && s.length === 9 && s.includes('L'));   // alongamento perto do fim
+const ALONG_R = MAZE_MAP.lastIndexOf('.LL.L.LL.');   // alongamento do meio, perto do fim
 const MOVER = { RUN: ['road', .4], BIKE: ['road', .1], DB: ['road', .9], PLATES: ['road', .7], PELOTAO: ['rail', 1], TROTE: ['rail', 0] };
 const SPECIAL = { G: 'gabriel', C: 'cafe', P: 'legpress', T: 'grupo', B: 'bulgaro', E: 'esteira', R: 'rosca', S: 'supino' };
 const TALKS = { esteira: 'Da pra aumentar isso ai hein!', rosca: 'É 10 ou 12?', supino: 'Ta certo assim?' };
@@ -969,10 +969,10 @@ function mazeRow(g, lane, r) {
     wallRun(g, lane, r, c, c1, ch);
     c = c1 + 1;
   }
-  if (r === ALONG_R) {                                                 // passou pela fileira: "Já pode alongar?"
-    const li = row.indexOf('L'), ox = li - 4 + 0.5;
+  if (r === ALONG_R) {                                                 // chegou no alongamento do meio: "Já pode alongar?"
+    const ox = 0;
     const sp = { kind: 'alongar', say: 'Já pode alongar?', ox, r, balloon: makeBalloon(g, lane, ox, 1.5), done: false };
-    for (let x = MINX; x <= MAXX; x++) gen.trig.set(`${r},${x}`, sp);
+    for (const dr of [0, 1]) for (let x = MINX; x <= MAXX; x++) gen.trig.set(`${r + dr},${x}`, sp);
   }
   const ci = row.indexOf('c');
   if (ci >= 0) {                                                       // cafezinho pra pegar na casa ao lado do balcão
