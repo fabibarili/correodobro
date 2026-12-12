@@ -1818,38 +1818,8 @@ const FTUE_STEPS = [
   { act: 'go', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
   { act: 'go', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
   { act: 'go', dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
-  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra ir pra frente!', exitR: 2 }, // só termina ao sair da área
+  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra ir pra frente!' },
 ];
-// área de treino 3x3 (sem pontilhado) (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
-const AREA = { x0: -1.5, x1: 1.5, z0: 1.5, z1: -1.5 };
-const ftueArea = new THREE.Group(); ftueArea.visible = false; scene.add(ftueArea);
-const ftueGate = new THREE.Group(); ftueArea.add(ftueGate);   // portão: fechado até o 1º passo pra frente
-(function () {
-  const label = (txt, w, h, color) => {          // texto deitado no chão
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-    const cx = c.getContext('2d'); let fs = 84; cx.font = `900 ${fs}px Arial Black, Arial`;
-    while (cx.measureText(txt).width > 490) { fs -= 2; cx.font = `900 ${fs}px Arial Black, Arial`; }
-    cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = 14; cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.strokeText(txt, 256, 68);
-    cx.fillStyle = color; cx.fillText(txt, 256, 68);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; return m;
-  };
-  // seta COMEÇAR: sai do vão da frente da área e aponta pra frente
-  const go = new THREE.Group(); go.name = 'go'; go.visible = false; ftueArea.add(go);
-  const sh = new THREE.Shape();
-  sh.moveTo(-0.22, 0); sh.lineTo(0.22, 0); sh.lineTo(0.22, 0.9); sh.lineTo(0.5, 0.9);
-  sh.lineTo(0, 1.5); sh.lineTo(-0.5, 0.9); sh.lineTo(-0.22, 0.9); sh.lineTo(-0.22, 0);
-  const am = new THREE.Mesh(new THREE.ShapeGeometry(sh),
-    new THREE.MeshBasicMaterial({ color: 0xffc61a, transparent: true, depthWrite: false }));
-  am.rotation.x = -Math.PI / 2; am.position.y = 0.025; go.add(am);   // ponta aponta pra -z (frente)
-  const gl = label('COMEÇAR', 1.9, 0.48, '#ffc61a'); gl.position.set(0, 0.03, -1.85); go.add(gl);
-  go.position.z = AREA.z1 - 0.05;
-})();
-bakeTree(ftueArea);
-const ftueGo = ftueArea.getObjectByName('go');
 const ftueEl = $('ftue');
 let ftue = null;          // { step, doneT }
 const ftueMarker = new THREE.Group(); ftueMarker.visible = false; scene.add(ftueMarker);
@@ -1863,7 +1833,7 @@ function ftueShow() {
   $('ftueHand').textContent = s.hand;
   ftueEl.querySelector('b').textContent = s.txt;
 }
-function ftueStart() { ftue = { step: 0, doneT: 0 }; ftueArea.visible = true; ftueGate.visible = true; ftueShow(); }
+function ftueStart() { ftue = { step: 0, doneT: 0 }; ftueShow(); }
 function ftueNope() { ftueEl.classList.remove('nope'); void ftueEl.offsetWidth; ftueEl.classList.add('nope'); }
 function ftueAdvance() {
   tone(784, .08, 'square', .035); setTimeout(() => tone(1047, .12, 'square', .035), 70);
@@ -1871,7 +1841,7 @@ function ftueAdvance() {
   ftuePending = false; ftueDone = true;
   ftueEnd();
 }
-function ftueEnd() { ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false; started = true; }
+function ftueEnd() { ftue = null; ftueEl.className = ''; ftueMarker.visible = false; started = true; }
 
 function hud() {   // HUD: só a quantidade de pacotinhos
   packNum.textContent = `${packsShown}/${PACK_TOTAL}`;
@@ -1897,7 +1867,7 @@ function reset(keep) {
   for (const p of particles) scene.remove(p.m); particles = [];
   for (const f of fx) { scene.remove(f.ring); f.ring.material.dispose(); } fx = [];
   hero.rotation.set(0, 0, 0); hero.scale.setScalar(HERO_SCALE); hero.visible = true; dir = [0, 1];
-  drop = null; ftue = null; ftueEl.className = ''; ftueMarker.visible = false; ftueArea.visible = false;
+  drop = null; ftue = null; ftueEl.className = ''; ftueMarker.visible = false;
   ensureRows(); hud(); worldFresh = true;
 }
 function ensureRows(budget = Infinity) {
@@ -1921,9 +1891,6 @@ function move(dx, dr) {
   if (ftue && !ftue.doneT && !hop) {                                // tutorial: só aceita o gesto pedido
     const s = FTUE_STEPS[ftue.step];
     if (s.act !== 'go' || dx !== s.dx || dr !== s.dr) return ftueNope();
-    if (s.exitR !== undefined && ftueGate.visible) {                 // abre o cercado no 1º passo pra frente
-      ftueGate.visible = false; tone(523, .08, 'square', .03); setTimeout(() => tone(784, .1, 'square', .03), 60);
-    }
   }
   if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
   if (state !== 'play') return;
@@ -2467,7 +2434,7 @@ function land() {
   }
   if (ftue && !ftue.doneT) {
     const s = FTUE_STEPS[ftue.step];
-    if (s.act === 'go' && (s.exitR === undefined || player.r >= s.exitR)) ftueAdvance();
+    if (s.act === 'go') ftueAdvance();
   }
   if (queue) { const q = queue; queue = null; move(q[0], q[1]); }
 }
@@ -2685,8 +2652,6 @@ function update(dt) {
       ftueMarker.position.set(player.x + s.dx, 0, -(player.r + s.dr));
       markMat.opacity = .35 + Math.sin(tt * 6) * .2;
       arrow.position.y = 0.35 + Math.abs(Math.sin(tt * 4)) * 0.25; arrow.rotation.y = tt * 1.6; pulseHex(arrow, tt);
-      ftueGo.visible = s.exitR !== undefined;                       // seta COMEÇAR só no passo final
-      if (ftueGo.visible) ftueGo.position.z = AREA.z1 - 0.05 - Math.abs(Math.sin(tt * 3)) * 0.15;
     } else if (ftue) ftueMarker.visible = false;
   }
 
@@ -2876,13 +2841,13 @@ function warmup() {
   const light = new THREE.MeshLambertMaterial({ color: 0xff2020, emissive: 0x991111 }); light.userData.own = true;
   box(G, 0.2, 0.2, 0.06, light, 0, 1, -7, false);
   bakeTree(G);
-  ftueArea.visible = ftueGo.visible = ftueMarker.visible = true; hero.userData.stars.visible = true;
+  ftueMarker.visible = true; hero.userData.stars.visible = true;
   spawnParticle(0xffffff);
   target.set(0, 0, -camF); camera.position.copy(target).add(CAM_OFF); camera.lookAt(target); placeSun(target);
   cullRows();
   renderer.render(scene, camera);
   renderer.render(menuScene, menuCam);
-  ftueArea.visible = ftueGo.visible = ftueMarker.visible = false; hero.userData.stars.visible = false;
+  ftueMarker.visible = false; hero.userData.stars.visible = false;
   for (const p of particles) scene.remove(p.m); particles = [];
   scene.remove(G); disposeTree(G);
 }
