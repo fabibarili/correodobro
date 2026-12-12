@@ -2539,53 +2539,11 @@ function press() { if (state === 'play' || state === 'ready') pressing = true; }
 // toque/clique (sem dx) sempre pula pra frente · deslize/seta (dx, dr) anda pro lado do gesto
 function input(dx, dr) {
   pressing = false;
-  if (performance.now() - stretchAt < 500) return;                 // o toque do atalho não faz a abelha andar
   if (state === 'menu') return;
   if (state === 'dead') return;                                     // volta sozinha pro save point
   if (state === 'win') return;                                     // final passando sozinho
   if (state === 'ending') { if (ending && endTap.classList.contains('show')) leaveEnding(); return; }
   if (dx === undefined) move(0, 1); else move(dx, dr);
-}
-// atalho: dois toques seguidos no canto superior direito pulam direto pra animação do fim (com os 6 pacotinhos)
-let cornerTap = 0;
-addEventListener('pointerdown', e => {
-  if (inMenu() || state === 'win' || state === 'ending') return;
-  const r = app.getBoundingClientRect();
-  if (e.clientX < r.right - r.width * 0.25 || e.clientY > r.top + r.height * 0.15) { cornerTap = 0; return; }
-  const now = performance.now();
-  if (now - cornerTap > 450) { cornerTap = now; return; }
-  cornerTap = 0; skipToEnd();
-});
-function skipToEnd() {
-  if (ftue) ftueEnd();
-  story = null; clearGive(); gDelay = null; nope = null; drop = null; stunT = 0; bump = null;
-  hero.visible = true; heroMug.visible = false; hero.userData.body.rotation.z = 0; player.y = 0; player.onLog = null;
-  packs = packsShown = PACK_TOTAL; packHud.classList.remove('off'); hud();
-  win();
-}
-// atalho: dois toques seguidos no canto inferior direito levam a abelha pro alongamento (perto do fim)
-let stretchTap = 0, stretchAt = -1e9;
-addEventListener('pointerdown', e => {
-  if (inMenu() || (state !== 'play' && state !== 'ready')) return;
-  const r = app.getBoundingClientRect();
-  if (e.clientX < r.right - r.width * 0.25 || e.clientY < r.bottom - r.height * 0.15) { stretchTap = 0; return; }
-  const now = performance.now();
-  if (now - stretchTap > 450) { stretchTap = now; return; }
-  stretchTap = 0; stretchAt = performance.now(); skipToStretch();
-});
-function skipToStretch() {
-  if (ftue) ftueEnd();
-  story = null; storyK = 0; clearGive(); gDelay = null; nope = null; drop = null; stunT = 0; bump = null; hop = null; queue = null;
-  hero.visible = true; heroMug.visible = false; hero.userData.body.rotation.z = 0;
-  if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
-  started = true;
-  const r = ALONG_R - 2;                                              // fileira livre logo antes do alongamento
-  Object.assign(player, { x: 0, z: -r, y: 0, r, onLog: null, offset: 0 });
-  save = { x: 0, r }; if (r > score) score = r;
-  camF = r + 4; camX = 0; safeT = 1;
-  ensureRows(); hud();
-  for (let i = 0; i < 14; i++) spawnParticle(i % 2 ? 0xffffff : 0xffe14d, player.x, player.z);
-  tone(660, .1, 'triangle', .04, 990);
 }
 let ts = null;
 addEventListener('touchstart', e => {
