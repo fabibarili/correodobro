@@ -1774,23 +1774,11 @@ const FTUE_STEPS = !TOUCH ? [
   { act: 'turn', dx: 0, dr: 1, g: 'up', hand: '👆', txt: 'Deslize pra cima pra virar' },
   { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra começar!', exitR: 2 }, // só termina ao sair da área
 ];
-// área de treino pontilhada 3x3 (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
+// área de treino 3x3 (sem pontilhado) (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
 const AREA = { x0: -1.5, x1: 1.5, z0: 1.5, z1: -1.5 };
 const ftueArea = new THREE.Group(); ftueArea.visible = false; scene.add(ftueArea);
 const ftueGate = new THREE.Group(); ftueArea.add(ftueGate);   // portão: fechado até o 1º passo pra frente
-const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
 (function () {
-  const D = 0.12, GAP = 0.25, y = 0.015;
-  const line = (ax, az, bx, bz) => {
-    const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / GAP);
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n;
-      const gap = az === bz && bz === AREA.z1 && Math.abs(ax + (bx - ax) * t) < 0.5;   // pontos da saída da frente
-      box(gap ? ftueGate : ftueArea, D, 0.01, D, dotMat, ax + (bx - ax) * t, y, az + (bz - az) * t, false);
-    }
-  };
-  line(AREA.x0, AREA.z1, AREA.x1, AREA.z1); line(AREA.x0, AREA.z0, AREA.x1, AREA.z0);
-  line(AREA.x0, AREA.z0, AREA.x0, AREA.z1); line(AREA.x1, AREA.z0, AREA.x1, AREA.z1);
   const label = (txt, w, h, color) => {          // texto deitado no chão
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const cx = c.getContext('2d'); let fs = 84; cx.font = `900 ${fs}px Arial Black, Arial`;
@@ -1803,7 +1791,6 @@ const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; return m;
   };
-  const tl = label('TREINAMENTO', 2.6, 0.65, '#ffffff'); tl.position.set(0, 0.02, AREA.z0 + 0.4); ftueArea.add(tl);
   // seta COMEÇAR: sai do vão da frente da área e aponta pra frente
   const go = new THREE.Group(); go.name = 'go'; go.visible = false; ftueArea.add(go);
   const sh = new THREE.Shape();
@@ -1822,10 +1809,8 @@ let ftue = null;          // { step, doneT }
 const ftueMarker = new THREE.Group(); ftueMarker.visible = false; scene.add(ftueMarker);
 const markMat = new THREE.MeshBasicMaterial({ color: 0xffc61a, transparent: true, opacity: .55, depthWrite: false });
 box(ftueMarker, 0.86, 0.02, 0.86, markMat, 0, 0.02, 0, false);
-const arrow = new THREE.Group(); ftueMarker.add(arrow);
-[[0.4, 0], [0.26, -0.1], [0.12, -0.2]].forEach(([w, y]) => box(arrow, w, 0.1, w, 0xffc61a, 0, y, 0));
-box(arrow, 0.12, 0.26, 0.12, 0xffc61a, 0, 0.17, 0);
 bakeTree(ftueMarker);
+const arrow = makePack(); arrow.scale.setScalar(1.3); ftueMarker.add(arrow);   // mesmo pacotinho que as pessoas entregam
 function ftueShow() {
   const s = FTUE_STEPS[ftue.step];
   ftueEl.className = 'show ' + s.g;
@@ -2213,11 +2198,6 @@ function countPack() {
     packsShown = Math.max(packsShown, n); hud();
     packHud.classList.remove('bump'); void packHud.offsetWidth; packHud.classList.add('bump');
     tone(1319, .08, 'square', .035); setTimeout(() => tone(1760, .12, 'square', .03), 60);
-    if (n === PACK_TOTAL) {
-      const el = document.createElement('div'); el.className = 'pop pack'; el.textContent = 'TODOS OS PACOTINHOS!';
-      el.style.left = (VW / 2) + 'px'; el.style.top = (VH * 0.3) + 'px';
-      app.appendChild(el); setTimeout(() => el.remove(), 1300);
-    }
   };
 }
 // ---------- momento dourado: quando a abelha pega o pacotinho ----------
@@ -2658,7 +2638,7 @@ function update(dt) {
       ftueMarker.visible = !hop;
       ftueMarker.position.set(player.x + s.dx, 0, -(player.r + s.dr));
       markMat.opacity = .35 + Math.sin(tt * 6) * .2;
-      arrow.position.y = 0.75 + Math.abs(Math.sin(tt * 4)) * 0.25;
+      arrow.position.y = 0.35 + Math.abs(Math.sin(tt * 4)) * 0.25; arrow.rotation.y = tt * 1.6; pulseHex(arrow, tt);
       ftueGo.visible = s.exitR !== undefined;                       // seta COMEÇAR só no passo final
       if (ftueGo.visible) ftueGo.position.z = AREA.z1 - 0.05 - Math.abs(Math.sin(tt * 3)) * 0.15;
     } else if (ftue) ftueMarker.visible = false;
