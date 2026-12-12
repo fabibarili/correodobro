@@ -1757,6 +1757,7 @@ menuEl.addEventListener('click', startIntro);   // toque em qualquer lugar do me
 // ---------- FTUE: ensina a virar (deslizar) e andar (tocar), depois sai da área de treino pra frente ----------
 const FTUE_ON = true;      // tutorial ligado (false desliga)
 let ftuePending = false;   // ligado a cada COMEÇAR
+const FTUE_ZOOM = 0.6;     // quanto a câmera aproxima no tutorial (1 + isso)
 let ftueDone = false;      // já completou o tutorial: só mostra 1x por acesso à página
 // celular: deslize só vira, toque anda · computador: controle antigo (seta/deslize com mouse já anda pro lado)
 const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -2749,13 +2750,14 @@ function update(dt) {
   shake = Math.max(0, shake - dt);
   const sx = shake ? (Math.random() - .5) * shake * .8 : 0;
   target.set(camX + sx, 0, -camF);
-  const fin = state === 'win';
-  storyK += ((story || fin ? 1 : 0) - storyK) * Math.min(1, dt * (fin ? 2 : 4));      // aproximação suave
+  const fin = state === 'win', tut = !!ftue && !story && !fin;                       // tutorial: câmera perto e centrada na abelha
+  storyK += ((story || fin || tut ? 1 : 0) - storyK) * Math.min(1, dt * (fin ? 2 : 4));      // aproximação suave
   if (story) storyFocus.set((player.x + story.ox) / 2, 0, (player.z + story.z) / 2 + 0.6);
   else if (fin) storyFocus.set(player.x, 0, player.z + 0.3);
+  else if (tut) storyFocus.set(player.x, 0, player.z);
   if (storyK > 0.001) {
     target.lerp(storyFocus, storyK);
-    const z = 1 + storyK * (giveRig ? 1.0 : fin ? 0.9 : 0.75);
+    const z = 1 + storyK * (giveRig ? 1.0 : fin ? 0.9 : tut ? FTUE_ZOOM : 0.75);
     if (Math.abs(camera.zoom - z) > 1e-4) { camera.zoom = z; camera.updateProjectionMatrix(); }
   } else if (camera.zoom !== 1) { camera.zoom = 1; camera.updateProjectionMatrix(); }
   camera.position.copy(target).add(CAM_OFF);
