@@ -510,8 +510,8 @@ function placeSun(t) {
 }
 
 let rowsBelow = 10, VW = innerWidth, VH = innerHeight;
-function resize() {   // sempre no formato de celular (retrato 9:19,5)
-  VH = innerHeight; VW = Math.min(innerWidth, Math.round(VH * 9 / 19.5));
+function resize() {   // no celular ocupa a tela toda; no computador, formato de celular (retrato 9:19,5)
+  VH = innerHeight; VW = IS_MOBILE ? innerWidth : Math.min(innerWidth, Math.round(VH * 9 / 19.5));
   app.style.width = VW + 'px'; app.style.height = VH + 'px';
   const w = VW, h = VH, a = w / h;
   renderer.setSize(w, h);
