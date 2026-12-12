@@ -475,7 +475,9 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // qualidade adaptativa: celular começa num nível mais leve e cai sozinho se o FPS não segurar
 const IS_MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const TIERS = [{ dpr: 2, sh: 2048 }, { dpr: 2, sh: 1024 }, { dpr: 1.75, sh: 1024 }, { dpr: 1.5, sh: 1024 }, { dpr: 1.25, sh: 1024 }, { dpr: 1.25, sh: 512 }, { dpr: 1, sh: 512 }];
+const TIERS = [{ dpr: 2, sh: 2048 }, { dpr: 2, sh: 1024 }, { dpr: 1.75, sh: 1024 }, { dpr: 1.5, sh: 1024 }, { dpr: 1.25, sh: 1024 }, { dpr: 1.25, sh: 512 }, { dpr: 1, sh: 512 },
+  { dpr: 0.85, sh: 512 }, { dpr: 0.7, sh: 512 }];   // últimos degraus: só pra aparelho muito estrangulado nunca travar
+const LOW_HZ_TIER = 3;   // tela a 30 Hz (modo economia de energia do iPhone): começa daqui, com folga pra CPU/GPU reduzidas
 let tier = IS_MOBILE ? 1 : 0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].dpr));
 const app = document.getElementById('app');
@@ -2794,21 +2796,27 @@ function applyTier() {
   }
   resize();
 }
-// se o celular não segurar ~50 fps, baixa a resolução/sombra um degrau (nunca sobe de volta)
-const perf = { n: 0, sum: 0, sq: 0, skip: 60 };
+// FPS adaptativo: descobre o ritmo real da tela (120/60 Hz, ou 30 Hz no modo economia do iPhone — o Safari
+// trava o requestAnimationFrame em 30 e nenhum site consegue mudar isso) e conta frames que ATRASAM em relação
+// a esse ritmo. Engasgo (não a média) é o que o jogador sente: se atrasar mais de ~1 em 15, desce um degrau.
+const perf = { iv: [], skip: 60 };
 function watchPerf(raw) {
   if (state !== 'play' || document.hidden) return;
   if (perf.skip > 0) { perf.skip--; return; }
-  perf.n++; perf.sum += raw; perf.sq += raw * raw;
-  if (perf.n < 90) return;
-  const avg = perf.sum / perf.n, sd = Math.sqrt(Math.max(0, perf.sq / perf.n - avg * avg));
-  const capped30 = avg > 0.031 && avg < 0.036 && sd < 0.003;          // modo economia (30 Hz fixo): não é falta de GPU
-  if (avg > 1 / 50 && !capped30 && tier < TIERS.length - 1) { tier++; applyTier(); perf.skip = 60; }
-  perf.n = perf.sum = perf.sq = 0;
+  perf.iv.push(raw);
+  if (perf.iv.length < 45) return;
+  const s = perf.iv.slice().sort((a, b) => a - b), med = s[s.length >> 1];
+  const slot = [1 / 120, 1 / 60, 1 / 30].find(v => med < v * 1.3) || 1 / 20;     // intervalo "normal" da tela
+  const late = perf.iv.filter(v => v > slot * 1.6).length;                       // frames que perderam a vez
+  perf.iv.length = 0;
+  let want = tier;
+  if (slot >= 1 / 30 && want < LOW_HZ_TIER) want = LOW_HZ_TIER;                 // 30 Hz: alivia já, sem esperar engasgar
+  if ((late > 3 || slot > 1 / 30) && want < TIERS.length - 1) want++;
+  if (want !== tier) { tier = Math.min(want, TIERS.length - 1); applyTier(); perf.skip = 30; }
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  const raw = (now - last) / 1000, dt = Math.max(0, Math.min(0.05, raw)); last = now;
+  const raw = (now - last) / 1000, dt = Math.max(0, Math.min(0.07, raw)); last = now;   // até 1 frame perdido a 30 Hz sem câmera lenta
   if (inMenu()) {
     if (intro) { updateIntro(dt); if (inMenu()) renderer.render(menuScene, menuCam); }
     if (inMenu()) return;
@@ -2818,7 +2826,7 @@ function loop(now) {
   renderer.render(scene, camera);
   watchPerf(raw);
 }
-document.addEventListener('visibilitychange', () => { last = performance.now(); perf.n = perf.sum = perf.sq = 0; perf.skip = 30; });
+document.addEventListener('visibilitychange', () => { last = performance.now(); perf.iv.length = 0; perf.skip = 30; });
 
 // ---------- loading: espera arte/fonte e "aquece" todos os modelos e shaders antes do menu ----------
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
