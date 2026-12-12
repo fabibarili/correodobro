@@ -1765,7 +1765,7 @@ const FTUE_STEPS = !TOUCH ? [
   { act: 'go', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
   { act: 'go', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
   { act: 'go', dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
-  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra frente pra começar!', exitR: 2 }, // só termina ao sair da área
+  { act: 'go', dx: 0, dr: 1, g: 'up', hand: '👆', txt: 'Deslize pra cima pra começar!', exitR: 2 }, // só termina ao sair da área
 ] : [
   { act: 'turn', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita pra virar' },
   { act: 'go', dx: 1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar' },
@@ -1897,10 +1897,11 @@ function move(dx, dr) {
 function turn(dx, dr) {
   if (drop || story) return;
   const s = ftue && !ftue.doneT ? FTUE_STEPS[ftue.step] : null;
+  // deslizar de novo pra onde a abelha já olha = avançar (igual ao toque)
+  if (dx === dir[0] && dr === dir[1] && (!s || s.act === 'go')) return move(dx, dr);
   if (s && (hop || s.act !== 'turn' || dx !== s.dx || dr !== s.dr)) return ftueNope();
   if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
   if (state !== 'play' || stunT > 0) return;
-  if (dx === dir[0] && dr === dir[1] && !s) return;
   face(dx, dr); nope = null;
   if (queue) queue = [dx, dr];                                      // toque na fila segue a nova direção
   tone(420, .05, 'square', .025, 520);
@@ -2487,7 +2488,7 @@ function spawnParticle(c, px = player.x, pz = player.z) {
 // ---------- input ----------
 function press() { if (state === 'play' || state === 'ready') pressing = true; }
 // celular: toque (sem dx) anda pra onde a abelha está olhando, deslize (dx, dr) só vira
-// computador (walk): seta/clique/arrasto anda direto pro lado, como antes
+// computador (walk): seta/arrasto anda direto pro lado · clique anda pra onde ela olha
 function input(dx, dr, walk) {
   pressing = false;
   if (performance.now() - stretchAt < 500) return;                 // o toque do atalho não faz a abelha andar
@@ -2557,14 +2558,14 @@ let ms = null;
 addEventListener('mousedown', e => { if (inMenu()) return; audio(); ms = { x: e.clientX, y: e.clientY }; press(); });
 addEventListener('mouseup', e => {
   if (!ms) return; const dx = e.clientX - ms.x, dy = e.clientY - ms.y; ms = null;
-  if (Math.hypot(dx, dy) < 25) input(0, 1, true);
+  if (Math.hypot(dx, dy) < 25) input();                             // clique: anda pra onde a abelha está olhando
   else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0, true);
   else input(0, dy < 0 ? 1 : -1, true);
 });
-// computador: setas/WASD andam direto pro lado (como antes) · Espaço anda pra frente
+// computador: setas/WASD andam direto pro lado (como antes) · Espaço/clique andam pra onde a abelha olha
 const KEYS = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] };
 addEventListener('keydown', e => { if (inMenu()) { if (state === 'menu' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); startIntro(); } return; } if (KEYS[e.code] && !e.repeat) { audio(); press(); e.preventDefault(); } });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) input(k[0], k[1], true); });
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) e.code === 'Space' ? input() : input(k[0], k[1], true); });   // Espaço anda pra onde ela olha
 
 function showMsg(kind) {
   msg.innerHTML = kind === 'ready'
