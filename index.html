@@ -311,7 +311,7 @@
 <div id="bubble"></div>
 <div id="goldFlash"></div>
 <div id="packHud" class="hud off"><i class="pk"></i><span id="packNum">0/6</span></div>
-<div id="gbubble">To triste, ninguém quer treinar comigo!</div>
+<div id="gbubble">Tô triste, ninguém quer treinar comigo!</div>
 <div id="ftue"><div id="ftueStage"><span id="ftueTrail"></span><span id="ftueRing"></span><span id="ftueHand">👆</span></div>
   <div id="ftueTxt"><b></b></div></div>
 <div id="menu">
@@ -930,8 +930,8 @@ function makeDecor(g, x, lane) { // cenário fora da área jogável
     if (MAZE || !canTalk(lane.r)) return;                      // labirinto: falas ficam no caminho; aqui só treina, sem balão
     gen.lastTalk = lane.r;
     const y = k < .2 ? 1.9 : k < .36 ? BALLOON_Y.malhando : 1.35;
-    const text = k < .2 ? 'Da pra aumentar isso ai hein!'                 // esteira
-      : Math.random() < .5 ? 'É 10 ou 12?' : 'Ta certo assim?';             // musculação (rosca, supino): sorteia entre as duas
+    const text = k < .2 ? 'Dá pra aumentar isso aí, hein!'                 // esteira
+      : Math.random() < .5 ? 'É 10 ou 12?' : 'Tá certo assim?';             // musculação (rosca, supino): sorteia entre as duas
     (lane.talkers || (lane.talkers = [])).push({ x, text, balloon: makeBalloon(g, lane, x, y) });   // tem fala
     return;
   }
@@ -976,10 +976,10 @@ function makeTree(g, x, kind) {
 const STORY_TIME = 3;   // segundos com a câmera aproximada depois da fala
 const STORY = [
   { kind: 'gabriel', say: 'Não é contigo hoje né Gabriel?' },
-  { kind: 'cafe', say: 'Já to indo, espera eu acabar meu cafezinho' },
+  { kind: 'cafe', say: 'Já tô indo, espera eu acabar meu cafezinho' },
   { kind: 'legpress', say: 'Espero que não seja perna hoje!' },
   { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
-  { kind: 'bulgaro', say: 'Búlgaro na segunda? É sacanagem!' },
+  { kind: 'bulgaro', say: 'Búlgaro hoje? Sacanagem!' },
 ];
 // ---------- pacotinhos: quem tem fala (menos o Gabriel) entrega um pacotinho pra abelha ----------
 const PACK_TOTAL = 6;
@@ -1156,7 +1156,7 @@ const ALONG_R = MAZE_MAP.lastIndexOf('.LL.L.LL.');   // alongamento do meio, per
 const MOVER = { RUN: ['road', .4], BIKE: ['road', .1], DB: ['road', .9], PLATES: ['road', .7], PELOTAO: ['rail', 1], TROTE: ['rail', 0] };
 const SIDE_ONLY = ['legpress', 'supino'];   // leg press e supino (barra): só ativa com a abelha do lado
 const SPECIAL = { G: 'gabriel', C: 'cafe', P: 'legpress', T: 'grupo', B: 'bulgaro', E: 'esteira', R: 'rosca', S: 'supino' };
-const TALKS = { esteira: 'Da pra aumentar isso ai hein!', rosca: 'É 10 ou 12?', supino: 'Ta certo assim?' };
+const TALKS = { esteira: 'Dá pra aumentar isso aí, hein!', rosca: 'É 10 ou 12?', supino: 'Tá certo assim?' };
 // fileira do labirinto: piso, blocos de aparelhos e os personagens com fala colados no caminho
 function mazeRow(g, lane, r) {
   const row = MAZE_MAP[r], alt = r % 2 === 0;
