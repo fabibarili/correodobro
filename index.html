@@ -249,14 +249,17 @@
   #endFloor canvas{display:block;width:100%;height:100%}   /* perspectiva desenhada em JS: CSS 3D com o plano passando atrás da câmera fica achatado no Safari do iPhone */
   #endFloor:after{content:"";position:absolute;inset:0;pointer-events:none;   /* sombra junto da fachada, mais claro perto da gente */
     background:linear-gradient(180deg,rgba(0,0,0,.45) 0,rgba(0,0,0,.12) 22%,rgba(0,0,0,0) 55%,rgba(255,255,255,.08) 100%)}
-  #endBee{position:absolute;left:0;bottom:12cqh;width:min(54cqw,calc(44cqh * 538 / 886));aspect-ratio:538/886;opacity:0}
+  /* altura da abelha: padrão em CSS; em telas baixas o JS (fitEndBee) diminui pro balão caber entre a placa e a cabeça dela */
+  #ending{--beeH:min(54cqw * 886 / 538, 44cqh)}
+  #endBee{position:absolute;left:0;bottom:12cqh;height:var(--beeH);width:calc(var(--beeH) * 538 / 886);opacity:0}
   #ending.show #endBee{animation:endBeeIn .6s cubic-bezier(.3,1.5,.5,1) .1s both}
   @keyframes endBeeIn{0%{transform:translateX(-60%);opacity:0}100%{transform:none;opacity:1}}
   #endBeeImg{display:block;width:100%;height:100%;object-fit:contain;position:relative;z-index:1;transform-origin:60% 97%;
     filter:drop-shadow(0 0 2px #1f1a14)}
   #endShadow{position:absolute;z-index:0;left:13.5%;width:92%;top:91.3%;height:11%;border-radius:50%;
     background:radial-gradient(closest-side,rgba(0,0,0,.8) 0%,rgba(0,0,0,.6) 45%,rgba(0,0,0,0) 100%)}
-  #endTalk{position:absolute;left:2cqw;right:2cqw;top:30.4cqh;
+  #endTalk{position:absolute;left:2cqw;right:2cqw;   /* preso pela base: ponta do balão (30px) + folga logo acima da cabeça da abelha (#endBee), cresce pra cima */
+    bottom:calc(12cqh + var(--beeH) + 40px);
     background:#fff;color:#1f1a14;border:4px solid #1f1a14;border-radius:20px;padding:2cqh 4.5cqw;box-sizing:border-box;
     font-family:Arial,sans-serif;font-weight:800;font-size:clamp(13.5px,4.86cqw,19.8px);line-height:1.25;text-align:center;
     box-shadow:5px 5px 0 rgba(0,0,0,.3);min-height:4.2em;display:flex;align-items:center;justify-content:center;
@@ -415,7 +418,7 @@
   <!-- placa redonda -->
   <g>
     <circle cx="200" cy="108" r="84" fill="#111214" opacity=".35" transform="translate(5 6)"/>
-    <circle cx="200" cy="108" r="84" fill="#25262a" stroke="#141518" stroke-width="5"/>
+    <circle id="ctSign" cx="200" cy="108" r="84" fill="#25262a" stroke="#141518" stroke-width="5"/>
     <g font-family="Arial,sans-serif" font-weight="700" fill="#f2c230" letter-spacing=".5">
       <text font-size="15"><textPath href="#ctArcTop" startOffset="50%" text-anchor="middle">Centro de Treinamento</textPath></text>
       <text font-size="15"><textPath href="#ctArcBot" startOffset="50%" text-anchor="middle">Gabriel Fernando</textPath></text>
@@ -2117,7 +2120,20 @@ function drawEndFloor() {
     cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(sx(X, zf), 0); cx.lineTo(sx(X, zn), H); cx.stroke();
   }
 }
-addEventListener('resize', () => { if (endingEl.classList.contains('show')) drawEndFloor(); });
+// abelha encolhe só se o balão (já com o texto inteiro) não couber entre a placa do CT e a cabeça dela
+function fitEndBee() {
+  endingEl.style.removeProperty('--beeH'); endTalk.style.minHeight = '';
+  const box = endingEl.getBoundingClientRect(); if (!box.height) return;
+  const typed = endTxt.innerHTML;
+  endTxt.innerHTML = END_TEXT.replace(/#\S*/, m => `<b>${m}</b>`);
+  const talkH = endTalk.offsetHeight; endTalk.style.minHeight = talkH + 'px';   // trava a altura: não pula enquanto digita
+  endTxt.innerHTML = typed;
+  const signBottom = $('ctSign').getBoundingClientRect().bottom - box.top + 4;  // + borda/sombra da placa
+  const beeH = $('endBee').offsetHeight, beeBottom = box.height * 0.12;
+  const maxBeeH = box.height - beeBottom - 40 - talkH - 8 - signBottom;           // 40 = ponta + folga, 8 = folga até a placa
+  if (maxBeeH < beeH) endingEl.style.setProperty('--beeH', Math.max(maxBeeH, box.height * 0.26) + 'px');
+}
+addEventListener('resize', () => { if (endingEl.classList.contains('show')) { drawEndFloor(); fitEndBee(); } });
 function showEnding() {
   clearFinale(); clearGold(); endBurst.classList.remove('go', 'zoom');
   for (const p of particles) scene.remove(p.m); particles = [];
@@ -2126,7 +2142,7 @@ function showEnding() {
   if (!bee.src) bee.src = beeImg.src;
   bubble.classList.remove('show'); bubbleT = 0; gbubble.classList.remove('show'); gTalk = null; msg.classList.add('hide');
   endTxt.innerHTML = ''; endTalk.classList.remove('show'); endTap.classList.remove('show');
-  endingEl.classList.add('show'); drawEndFloor();
+  endingEl.classList.add('show'); drawEndFloor(); fitEndBee();
   ending = { t: 0, n: 0, done: false };
   requestAnimationFrame(() => { endFlash.classList.remove('on'); endFlash.classList.add('off'); });
 }
