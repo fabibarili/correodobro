@@ -24,11 +24,12 @@
   #packHud.bump{animation:hudBump .55s cubic-bezier(.2,1.6,.4,1)}
   @keyframes hudBump{0%{transform:scale(1)}35%{transform:scale(1.35);box-shadow:0 0 22px 6px rgba(255,214,90,.9)}100%{transform:scale(1)}}
   #packHud.full{background:linear-gradient(135deg,#ffd84d,#e0a91f);color:#3d0e14;text-shadow:none}
-  .pk{position:relative;width:24px;height:19px;border:2px solid #1f1a14;border-radius:3px;box-sizing:border-box;
-    background:linear-gradient(90deg,transparent 40%,#ffc61a 40% 60%,transparent 60%),linear-gradient(transparent 40%,#ffc61a 40% 60%,transparent 60%),#c8955a}
-  .pk:before,.pk:after{content:"";position:absolute;top:-8px;width:7px;height:6px;border:2px solid #7a1424;border-radius:50% 50% 0 50%}
-  .pk:before{left:3px;transform:rotate(20deg)}
-  .pk:after{right:3px;transform:scaleX(-1) rotate(20deg)}
+  .pk{position:relative;display:block;width:24px;height:26px;background:#7a4a00;
+    clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 5px rgba(255,214,77,.85))}
+  .pk:before{content:"";position:absolute;inset:2px;clip-path:inherit;background:linear-gradient(160deg,#fff6c4 0%,#ffd84d 38%,#e0a10f 75%,#b87700 100%)}
+  .pk:after{content:"";position:absolute;left:6px;top:6px;width:12px;height:14px;clip-path:inherit;background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,236,150,.35) 60%,transparent)}
+  #packHud .pk{animation:hexShine 1.6s ease-in-out infinite}
+  @keyframes hexShine{50%{filter:drop-shadow(0 0 9px rgba(255,230,120,1)) brightness(1.15)}}
   .pkFly{position:absolute;left:0;top:0;z-index:4;pointer-events:none;filter:drop-shadow(0 0 8px #ffd84d) drop-shadow(0 0 3px #fff)}
   #goldFlash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;
     background:radial-gradient(circle at var(--x,50%) var(--y,50%),rgba(255,255,255,.9) 0,rgba(255,226,120,.75) 9%,rgba(255,198,26,.35) 26%,rgba(255,198,26,0) 55%)}
@@ -984,15 +985,36 @@ const PACK_TOTAL = 6;
 const PACK_KINDS = ['esteira', 'rosca', 'legpress', 'supino', 'grupo', 'bulgaro'];
 const PACK_HAND_Y = { esteira: 0.95, rosca: 0.74, legpress: 0.62, supino: 0.62, grupo: 0.74, bulgaro: 0.72 };   // altura do ombro de quem entrega
 const GIVE = { show: 0.55, reach: 1.45, grab: 1.95, back: 2.5, lift: 3.15, end: 3.75 };   // linha do tempo da entrega (s)
-function makePack() { // pacotinho de papel kraft com fita amarela e laço vinho
+// pacotinho = hexágono dourado brilhante (materiais compartilhados: nada pra descartar)
+const HEX_GEO = new THREE.CylinderGeometry(1, 1, 1, 6);
+const HEX_RING_GEO = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+const hexGold = new THREE.MeshLambertMaterial({ color: 0xffc61a, emissive: 0xa66c00 });
+const hexDeep = new THREE.MeshLambertMaterial({ color: 0xd98e00, emissive: 0x6a4000 });
+const hexTop = new THREE.MeshLambertMaterial({ color: 0xfff2a8, emissive: 0xe0a820 });
+const hexGlow = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const hexGlint = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function hexPart(p, geo, m, r, h, y, cast) {
+  const o = new THREE.Mesh(geo, m); o.scale.set(r, h, r); o.position.y = y; o.castShadow = !!cast; p.add(o); return o;
+}
+function makeHexBody(p, h) { // corpo do hexágono: base dourada, faixa mais escura e brilho em volta
+  hexPart(p, HEX_GEO, hexGold, 0.17, h, h / 2, true);
+  hexPart(p, HEX_RING_GEO, hexDeep, 0.176, 0.035, h * 0.5);
+  const glow = hexPart(p, HEX_GEO, hexGlow, 0.27, h + 0.12, h / 2);
+  p.userData.glow = glow;
+}
+function makeHexLid(p, y) { // tampa: hexágono claro em cima com reflexo
+  hexPart(p, HEX_GEO, hexGold, 0.175, 0.035, y + 0.0175);
+  hexPart(p, HEX_GEO, hexTop, 0.12, 0.02, y + 0.045);
+  hexPart(p, HEX_GEO, hexGlint, 0.04, 0.012, y + 0.06).position.set(-0.04, y + 0.06, -0.03);
+}
+function makePack() {
   const p = new THREE.Group();
-  box(p, 0.28, 0.2, 0.24, 0xc8955a, 0, 0.1, 0);
-  box(p, 0.29, 0.205, 0.055, 0xffc61a, 0, 0.1, 0, false);
-  box(p, 0.055, 0.205, 0.25, 0xffc61a, 0, 0.1, 0, false);
-  for (const s of [-1, 1]) { const l = box(p, 0.1, 0.05, 0.05, 0x7a1424, s * 0.055, 0.225, 0, false); l.rotation.z = s * 0.45; }
-  box(p, 0.05, 0.05, 0.06, 0x3d0e14, 0, 0.215, 0, false);
-  box(p, 0.1, 0.06, 0.012, 0xffffff, -0.07, 0.07, 0.125, false);                  // etiqueta
+  makeHexBody(p, 0.17); makeHexLid(p, 0.17);
   return p;
+}
+function pulseHex(p, t) { // brilho pulsando
+  const g = p.userData.glow; if (!g) return;
+  const k = 1 + Math.sin(t * 7) * 0.12; g.scale.x = g.scale.z = 0.27 * k;
 }
 function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a plataforma
   box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
@@ -1947,20 +1969,15 @@ function win() {
 }
 
 // ---------- final: os pacotinhos saem da abelha, abrem em volta dela e a cena vira o mural #CorreODobro ----------
-function makeOpenPack() { // pacotinho com tampa solta (pra abrir) e um facho de luz dentro
+function makeOpenPack() { // hexágono dourado com tampa solta (pra abrir) e um facho de luz dentro
   const p = new THREE.Group();
-  box(p, 0.28, 0.16, 0.24, 0xc8955a, 0, 0.08, 0);
-  box(p, 0.29, 0.165, 0.055, 0xffc61a, 0, 0.08, 0, false);
-  box(p, 0.055, 0.165, 0.25, 0xffc61a, 0, 0.08, 0, false);
+  makeHexBody(p, 0.16);
+  const glow = p.userData.glow;
   const lid = new THREE.Group(); lid.position.y = 0.16; p.add(lid);
-  box(lid, 0.31, 0.06, 0.27, 0xb98549, 0, 0.03, 0);
-  box(lid, 0.32, 0.065, 0.06, 0xffc61a, 0, 0.03, 0, false);
-  box(lid, 0.06, 0.065, 0.28, 0xffc61a, 0, 0.03, 0, false);
-  for (const s of [-1, 1]) { const l = box(lid, 0.1, 0.05, 0.05, 0x7a1424, s * 0.055, 0.085, 0, false); l.rotation.z = s * 0.45; }
-  box(lid, 0.05, 0.05, 0.06, 0x3d0e14, 0, 0.075, 0, false);
+  makeHexLid(lid, 0);
   const ray = new THREE.Mesh(BEAM_GEO, ownMat(0xffe066, 0, THREE.DoubleSide));   // luz saindo da caixa aberta
   ray.scale.set(0.2, 0.06, 0.2); ray.position.y = 0.15 + 0.48; ray.visible = false; p.add(ray);
-  p.userData = { lid, ray };
+  p.userData = { lid, ray, glow };
   return p;
 }
 // linha do tempo do final (s): pacotes saem, abrem e soltam energia #CorreODobro que voa até a abelha;
@@ -2007,7 +2024,7 @@ function updateFinale(dt) {
     const gone = Math.min(1, Math.max(0, (f.t - f.chargeAt) / 0.4));               // pacote vazio some
     const a = p.a + spin, R = 0.95 * e + gone * 0.6, g = p.g;
     g.position.set(hx + Math.cos(a) * R, 0.55 + e * 0.5 + Math.sin(f.t * 3 + p.a) * 0.05 * e, hz + Math.sin(a) * R * 0.8);
-    g.rotation.set(0, -a + Math.PI / 2, 0);
+    g.rotation.set(0, -a + Math.PI / 2, 0); pulseHex(g, f.t + i);
     g.scale.setScalar(Math.max(0.001, e * (1 - gone)) * 1.5 * (p.open ? 1 + Math.max(0, 0.25 - p.ot) : 1));
     if (!p.open && f.t >= p.o) {                                     // abre: a tampa pula e a energia sai
       p.open = true; g.userData.ray.visible = true;
@@ -2302,7 +2319,7 @@ function updateGive(dt, t) {
   const pop = seg(GIVE.show, GIVE.show + 0.3);
   if (!g.grabbed) {                                                  // em cima da mão de quem entrega
     pack.position.copy(g.h); pack.position.y += 0.06;
-    pack.rotation.y = Math.sin(tt * 3) * 0.25;
+    pack.rotation.y = Math.sin(tt * 3) * 0.25; pulseHex(pack, tt);
     pack.scale.setScalar(Math.max(0.001, pop < 1 ? easeOutBack(pop) : 1));
   } else {                                                           // com a abelha: no peito, depois acima da cabeça
     const ry = hero.rotation.y;
@@ -2311,7 +2328,7 @@ function updateGive(dt, t) {
     const up = seg(GIVE.back, GIVE.lift);
     _gv.y += up * 1.1; _gv.addScaledVector(_gf, -up * 0.52);
     pack.position.lerp(_gv, Math.min(1, dt * 18));
-    pack.rotation.y += dt * (2 + up * 10);
+    pack.rotation.y += dt * (2 + up * 10); pulseHex(pack, t);
     const gone = seg(GIVE.lift + 0.05, GIVE.end - 0.15);             // some dentro da abelha
     pack.scale.setScalar(Math.max(0.001, (1 + up * 0.35) * (1 - gone * gone)));
     if (gone > 0) {
