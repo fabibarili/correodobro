@@ -2262,8 +2262,8 @@ function openCT() {
 }
 function missingPacks() { // chegou no fim sem todos os pacotinhos: fala e balança a cabeça
   const f = PACK_TOTAL - packs;
-  say(f === PACK_TOTAL ? 'Opa! Não posso chegar sem os pacotinhos… Bora voltar e pegar os 6!'
-    : `Opa! Ainda falta${f > 1 ? 'm' : ''} ${f} pacotinho${f > 1 ? 's' : ''}… Preciso voltar e buscar!`, 3.2);
+  say(f === PACK_TOTAL ? 'Opa! Não posso chegar sem energia… Bora voltar e pegar as 6!'
+    : `Opa! Ainda falta${f > 1 ? 'm' : ''} ${f} energia${f > 1 ? 's' : ''}… Preciso voltar e buscar!`, 3.2);
   face(0, -1); nope = { t: 0, base: hero.rotation.y };               // vira pra trás (o toque já leva de volta) e faz "não" com a cabeça
   tone(330, .12, 'square', .04, 220); setTimeout(() => tone(247, .16, 'square', .04, 180), 130);
   if (!packs) packHud.classList.remove('off');                        // mostra o 0/6 pra deixar claro o que falta
@@ -2607,7 +2607,7 @@ addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) e.code === 'Spac
 
 function showMsg(kind) {
   msg.innerHTML = kind === 'ready'
-    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Junte os pacotinhos · ' + (TOUCH ? 'Deslize: virar · Toque: andar' : 'Toque: pular · Deslize: mudar direção') + '</small>'
+    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Junte energia · ' + (TOUCH ? 'Deslize: virar · Toque: andar' : 'Toque: pular · Deslize: mudar direção') + '</small>'
     : `<h1>${score}</h1>`;
   msg.classList.remove('hide');
   if (kind !== 'ready') { bubble.classList.remove('show'); bubbleT = 0; gbubble.classList.remove('show'); gTalk = null; }
