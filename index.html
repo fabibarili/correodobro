@@ -1500,7 +1500,9 @@ function createLane(r) {
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
     }
-    const speed = (bikes ? rnd(2, 2.8) : runners ? rnd(1.5, 2.3) : rnd(1.6, 2.8)) * (1 + d * 0.5) * dir;
+    const speed = (bikes ? rnd(2.3, 3.1) : runners ? rnd(1.7, 2.6) : rnd(1.6, 2.8)) * (1 + d * 0.5) * dir;
+    // ciclistas e corredores dão arrancadas de tempos em tempos (a pista toda junto, então os espaços não mudam)
+    if ((bikes || runners) && r < CT_R) lane.surge = { f: rnd(1.4, 2.2), ph: rnd(0, 6.3), amp: (bikes ? rnd(.7, 1) : rnd(.6, .9)) * (1 + d * 0.3), m: 1, step: 0 };
     let x = -WRAP + rnd(0, 3);
     if (gen.pair) { lane.extra = gen.pair.items; gen.pair = null; x = WRAP; }   // 2ª pista da barra
     else if (!bikes && !runners && gen.run >= 1 && Math.random() < .45) {                             // 1ª pista da barra
@@ -1517,8 +1519,8 @@ function createLane(r) {
       const m = bikes ? makeBikeGroup() : runners ? makeRunnerGroup() : db ? makeRollingDumbbell() : makeCar(), len = m.userData.len, cx = x + len / 2;
       if (dir < 0 && !m.userData.signed) m.rotation.y = Math.PI;
       m.position.x = cx; g.add(m);
-      lane.items.push({ m, x: cx, len, speed });
-      x += len + (r >= CT_R ? rnd(2.5, 5) : rnd(8, 14));   // no fim: fluxo cheio, vira barreira
+      lane.items.push({ m, x: cx, len, speed, base: speed });
+      x += len + (r >= CT_R ? rnd(2.5, 5) : (bikes || runners) ? rnd(6.5, 11) : rnd(8, 14));   // no fim: fluxo cheio, vira barreira
     }
   }
   else if (type === 'river') {
@@ -1571,14 +1573,22 @@ function createLane(r) {
 let tt = 0;   // relógio da animação (s), lido uma vez por frame
 function updateLane(lane, dt) {
   const vis = lane.g.visible;                                        // fora da tela: só o que importa pro jogo
+  const sg = lane.surge;
+  if (sg) {                                                          // arrancada: devagar → dispara por ~1 s → volta
+    const w = Math.max(0, Math.sin(tt * sg.f + sg.ph));
+    sg.m = 0.8 + sg.amp * w * w * w;
+    sg.step += dt * 10 * sg.m;                                       // pernas aceleram junto (dá pra prever)
+  }
   for (const it of lane.items) {
+    if (sg) it.speed = it.base * sg.m;
     it.x += it.speed * dt;
     if (it.x > WRAP) it.x -= 2 * WRAP; else if (it.x < -WRAP) it.x += 2 * WRAP;
     it.m.position.x = it.x;
     if (!vis) continue;
     if (it.m.userData.wheels) {
       for (const w of it.m.userData.wheels) w.rotation.z -= Math.abs(it.speed) * dt / 0.23;
-      for (const l of it.m.userData.limbs) l.m.rotation.z = Math.sin(tt * 10 + l.ph) * (l.amp || 0.9);
+      const st = sg ? sg.step : tt * 10;
+      for (const l of it.m.userData.limbs) l.m.rotation.z = Math.sin(st + l.ph) * (l.amp || 0.9);
     }
     if (it.m.userData.spin) for (const d of it.m.userData.spin) d.rotation.z -= (it.m.userData.signed ? it.speed : Math.abs(it.speed)) * dt / it.m.userData.r;
   }
