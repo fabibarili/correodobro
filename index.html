@@ -1781,21 +1781,12 @@ const FTUE_ON = true;      // tutorial ligado (false desliga)
 let ftuePending = false;   // ligado a cada COMEÇAR
 const FTUE_ZOOM = 0.6;     // quanto a câmera aproxima no tutorial (1 + isso)
 let ftueDone = false;      // já completou o tutorial: só mostra 1x por acesso à página
-// celular: deslize só vira, toque anda · computador: controle antigo (seta/deslize com mouse já anda pro lado)
-const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
-// turn: deslize só vira a abelha · go: toque anda pra onde ela está olhando
-const FTUE_STEPS = !TOUCH ? [
+// deslize vira a abelha e já anda pra lá · toque anda pra onde ela está olhando (celular e computador)
+const FTUE_STEPS = [
   { act: 'go', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
   { act: 'go', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
-  { act: 'go', dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
+  { act: 'go', dx: -1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar pra frente' },
   { act: 'go', dx: 0, dr: 1, g: 'up', hand: '👆', txt: 'Deslize pra cima pra começar!', exitR: 2 }, // só termina ao sair da área
-] : [
-  { act: 'turn', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita pra virar' },
-  { act: 'go', dx: 1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar' },
-  { act: 'turn', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda pra virar' },
-  { act: 'go', dx: -1, dr: 0, g: 'tap', hand: '👆', txt: 'Toque pra andar' },
-  { act: 'turn', dx: 0, dr: 1, g: 'up', hand: '👆', txt: 'Deslize pra cima pra virar' },
-  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra começar!', exitR: 2 }, // só termina ao sair da área
 ];
 // área de treino 3x3 (sem pontilhado) (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
 const AREA = { x0: -1.5, x1: 1.5, z0: 1.5, z1: -1.5 };
@@ -1920,21 +1911,6 @@ function move(dx, dr) {
   player.onLog = null;
   tone(260, .08, 'sawtooth', .03, 360);
 }
-// deslizar: só vira a abelha, sem sair da casa
-function turn(dx, dr) {
-  if (drop || story) return;
-  const s = ftue && !ftue.doneT ? FTUE_STEPS[ftue.step] : null;
-  // deslizar de novo pra onde a abelha já olha = avançar (igual ao toque)
-  if (dx === dir[0] && dr === dir[1] && (!s || s.act === 'go')) return move(dx, dr);
-  if (s && (hop || s.act !== 'turn' || dx !== s.dx || dr !== s.dr)) return ftueNope();
-  if (state === 'ready') { state = 'play'; msg.classList.add('hide'); worldFresh = false; }
-  if (state !== 'play' || stunT > 0) return;
-  face(dx, dr); nope = null;
-  if (queue) queue = [dx, dr];                                      // toque na fila segue a nova direção
-  tone(420, .05, 'square', .025, 520);
-  if (s) ftueAdvance();
-}
-
 function say(text, dur = 2.6) {
   bubble.textContent = text; bubble.classList.add('show'); bubbleT = dur;
 }
@@ -2525,16 +2501,15 @@ function spawnParticle(c, px = player.x, pz = player.z) {
 
 // ---------- input ----------
 function press() { if (state === 'play' || state === 'ready') pressing = true; }
-// celular: toque (sem dx) anda pra onde a abelha está olhando, deslize (dx, dr) só vira
-// computador (walk): seta/arrasto anda direto pro lado · clique anda pra onde ela olha
-function input(dx, dr, walk) {
+// toque/clique (sem dx) anda pra onde a abelha está olhando · deslize/seta (dx, dr) vira e anda pra lá
+function input(dx, dr) {
   pressing = false;
   if (performance.now() - stretchAt < 500) return;                 // o toque do atalho não faz a abelha andar
   if (state === 'menu') return;
   if (state === 'dead') return;                                     // volta sozinha pro save point
   if (state === 'win') return;                                     // final passando sozinho
   if (state === 'ending') { if (ending && endTap.classList.contains('show')) leaveEnding(); return; }
-  if (walk) move(dx, dr); else if (dx === undefined) move(dir[0], dir[1]); else turn(dx, dr);
+  if (dx === undefined) move(dir[0], dir[1]); else move(dx, dr);
 }
 // atalho: dois toques seguidos no canto superior direito pulam direto pra animação do fim (com os 6 pacotinhos)
 let cornerTap = 0;
@@ -2597,17 +2572,17 @@ addEventListener('mousedown', e => { if (inMenu()) return; audio(); ms = { x: e.
 addEventListener('mouseup', e => {
   if (!ms) return; const dx = e.clientX - ms.x, dy = e.clientY - ms.y; ms = null;
   if (Math.hypot(dx, dy) < 25) input();                             // clique: anda pra onde a abelha está olhando
-  else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0, true);
-  else input(0, dy < 0 ? 1 : -1, true);
+  else if (Math.abs(dx) > Math.abs(dy)) input(dx > 0 ? 1 : -1, 0);
+  else input(0, dy < 0 ? 1 : -1);
 });
 // computador: setas/WASD andam direto pro lado (como antes) · Espaço/clique andam pra onde a abelha olha
 const KEYS = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] };
 addEventListener('keydown', e => { if (inMenu()) { if (state === 'menu' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); startIntro(); } return; } if (KEYS[e.code] && !e.repeat) { audio(); press(); e.preventDefault(); } });
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) e.code === 'Space' ? input() : input(k[0], k[1], true); });   // Espaço anda pra onde ela olha
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) e.code === 'Space' ? input() : input(k[0], k[1]); });   // Espaço anda pra onde ela olha
 
 function showMsg(kind) {
   msg.innerHTML = kind === 'ready'
-    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Junte os pacotinhos · ' + (TOUCH ? 'Deslize: virar · Toque: andar' : 'Toque: pular · Deslize: mudar direção') + '</small>'
+    ? '<h1>ABELHA FIT</h1><p>Toque para jogar</p><small>Junte os pacotinhos · ' + 'Deslize: virar e andar · Toque: andar pra frente' + '</small>'
     : `<h1>${score}</h1>`;
   msg.classList.remove('hide');
   if (kind !== 'ready') { bubble.classList.remove('show'); bubbleT = 0; gbubble.classList.remove('show'); gTalk = null; }
