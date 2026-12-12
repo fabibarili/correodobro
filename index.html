@@ -240,7 +240,11 @@
   #ending.show{display:block}
   #ending.leave{opacity:0;transition:opacity .5s}
   #endCT{position:absolute;left:0;right:0;top:0;bottom:21%}
-  #endCT svg{display:block;width:100%;height:100%}
+  #endCT svg{display:block;width:100%;height:100%;overflow:visible}
+  #endCT .ctDrift{animation:ctDrift 9s ease-in-out infinite alternate}
+  #endCT .ctDrift.d2{animation-duration:12s;animation-delay:-4s}
+  #endCT .ctDrift.d3{animation-duration:15s;animation-delay:-9s}
+  @keyframes ctDrift{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
   #endFloor{position:absolute;left:0;right:0;bottom:0;height:21%;overflow:hidden;background:#a9a6a0;
     perspective:9cqh;perspective-origin:50% -22cqh}
   #endFloor i{position:absolute;left:-150%;right:-150%;top:0;height:400%;transform-origin:50% 0;transform:rotateX(80deg);
@@ -329,9 +333,9 @@
 <div id="flash"></div>
 <div id="fade"></div>
 <div id="msg" class="hide"></div>
-<div id="ending"><div id="endCT"><svg viewBox="0 0 400 680" preserveAspectRatio="xMidYMax slice" aria-label="Fachada do CT #CorreODobro">
+<div id="ending"><div id="endCT"><svg viewBox="0 0 400 680" preserveAspectRatio="xMidYMax meet" aria-label="Fachada do CT #CorreODobro">
   <defs>
-    <linearGradient id="ctSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa9d6"/><stop offset="1" stop-color="#d4e3f0"/></linearGradient>
+    <linearGradient id="ctSky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="680"><stop offset="0" stop-color="#7fa9d6"/><stop offset="1" stop-color="#d4e3f0"/></linearGradient>
     <linearGradient id="ctGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#55626f"/><stop offset=".55" stop-color="#2c343d"/><stop offset="1" stop-color="#1c2127"/></linearGradient>
     <linearGradient id="ctGlassLow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4550"/><stop offset="1" stop-color="#181c21"/></linearGradient>
     <pattern id="ctMarble" width="140" height="140" patternUnits="userSpaceOnUse">
@@ -341,14 +345,30 @@
         <path d="M25 60L50 45M100 30L130 10M70 85L85 70M40 140L55 118" stroke-width=".7"/>
       </g>
     </pattern>
+    <!-- nuvem fofa: base reta em y=0, sombra azulada embaixo, brilho em cima -->
+    <g id="ctCloud">
+      <g fill="#a9c1dc"><circle cx="-30" cy="-6" r="14"/><circle cx="-8" cy="-15" r="20"/><circle cx="18" cy="-13" r="18"/><circle cx="38" cy="-5" r="12"/><rect x="-46" y="-12" width="96" height="14" rx="7"/></g>
+      <g fill="#fff"><circle cx="-30" cy="-10" r="13"/><circle cx="-8" cy="-19" r="19"/><circle cx="18" cy="-17" r="17"/><circle cx="38" cy="-9" r="11"/><rect x="-44" y="-16" width="92" height="13" rx="6.5"/></g>
+      <g fill="#fff" opacity=".9"><circle cx="-12" cy="-27" r="8"/><circle cx="14" cy="-24" r="6"/></g>
+      <path d="M-22 -30a19 19 0 0 1 22 -6" fill="none" stroke="#e6f0fa" stroke-width="3" stroke-linecap="round"/>
+    </g>
     <path id="ctArcTop" d="M138 105A62 62 0 0 1 262 105"/>
     <path id="ctArcBot" d="M127 108A73 73 0 0 0 273 108"/>
   </defs>
-  <rect width="400" height="680" fill="url(#ctSky)"/>
-  <g fill="#fff" opacity=".6"><ellipse cx="60" cy="40" rx="40" ry="10"/><ellipse cx="340" cy="28" rx="34" ry="8"/></g>
+  <!-- céu e mármore se estendem além do viewBox: a fachada inteira cabe (meet) e as sobras não ficam vazias -->
+  <rect x="-3000" y="-3000" width="6400" height="3680" fill="url(#ctSky)"/>
+  <!-- nuvens (as de baixo somem atrás do prédio; as de fora do viewBox aparecem em telas mais altas/largas) -->
+  <g class="ctDrift"><use href="#ctCloud" transform="translate(62 58) scale(.95)"/></g>
+  <g class="ctDrift d2"><use href="#ctCloud" transform="translate(344 46) scale(.75,.7)"/></g>
+  <g class="ctDrift d3" opacity=".85"><use href="#ctCloud" transform="translate(-70 30) scale(.8)"/></g>
+  <g class="ctDrift d2" opacity=".85"><use href="#ctCloud" transform="translate(475 54) scale(.9)"/></g>
+  <g class="ctDrift d3" opacity=".9"><use href="#ctCloud" transform="translate(110 -30) scale(.7)"/></g>
+  <g class="ctDrift" opacity=".8"><use href="#ctCloud" transform="translate(300 -70) scale(.6)"/></g>
+  <g class="ctDrift d2" opacity=".75"><use href="#ctCloud" transform="translate(40 -130) scale(.55)"/></g>
+  <g class="ctDrift d3" opacity=".7"><use href="#ctCloud" transform="translate(250 -190) scale(.5)"/></g>
   <!-- moldura de mármore preto -->
-  <rect x="0" y="62" width="400" height="618" fill="url(#ctMarble)"/>
-  <rect x="0" y="62" width="400" height="6" fill="#1b1c1f"/>
+  <rect x="-3000" y="62" width="6400" height="618" fill="url(#ctMarble)"/>
+  <rect x="-3000" y="62" width="6400" height="6" fill="#1b1c1f"/>
   <!-- parede branca -->
   <rect x="38" y="150" width="324" height="530" fill="#ebebed"/>
   <rect x="38" y="150" width="324" height="16" fill="#1d1e21"/>
