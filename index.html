@@ -1795,11 +1795,10 @@ const FTUE_ZOOM = 0.6;     // quanto a câmera aproxima no tutorial (1 + isso)
 let ftueDone = false;      // já completou o tutorial: só mostra 1x por acesso à página
 // estilo Crossy Road: toque sempre pula pra frente · deslize anda pro lado do gesto (celular e computador)
 const FTUE_STEPS = [
-  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra pular pra frente' },
   { act: 'go', dx: 1, dr: 0, g: 'right', hand: '👆', txt: 'Deslize pra direita' },
   { act: 'go', dx: -1, dr: 0, g: 'left', hand: '👆', txt: 'Deslize pra esquerda' },
   { act: 'go', dx: 0, dr: -1, g: 'down', hand: '👆', txt: 'Deslize pra baixo pra voltar' },
-  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra começar!', exitR: 2 }, // só termina ao sair da área
+  { act: 'go', dx: 0, dr: 1, g: 'tap', hand: '👆', txt: 'Toque pra ir pra frente!', exitR: 2 }, // só termina ao sair da área
 ];
 // área de treino 3x3 (sem pontilhado) (colunas -1..1, fileiras -1..1), abelha no centro + seta COMEÇAR saindo dela
 const AREA = { x0: -1.5, x1: 1.5, z0: 1.5, z1: -1.5 };
