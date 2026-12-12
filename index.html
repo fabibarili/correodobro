@@ -1000,7 +1000,7 @@ function makeTree(g, x, kind) {
 const STORY_TIME = 3;   // segundos com a câmera aproximada depois da fala
 const STORY = [
   { kind: 'gabriel', say: 'Não é contigo hoje né Gabriel?' },
-  { kind: 'cafe', say: 'Já tô indo, espera eu acabar meu cafezinho' },
+  { kind: 'cafe', say: 'Já tô indo, espera eu acabar meu cafezinho!' },
   { kind: 'legpress', say: 'Espero que não seja perna hoje!' },
   { kind: 'grupo', say: 'Vou marcar no mesmo horário que tu!' },
   { kind: 'bulgaro', say: 'Búlgaro hoje? Sacanagem!' },
@@ -1882,7 +1882,8 @@ function ensureRows(budget = Infinity) {
   // mais de 1 só se faltar fileira perto da tela (pulo grande); senão 1 por frame
   if (budget !== Infinity && gen.next <= Math.min(player.r + 16, END + 12)) budget = Infinity;
   while (gen.next <= want && budget-- > 0) createLane(gen.next++);
-  for (const [r, lane] of rows) if (r < camF - rowsBelow - 6) { world.remove(lane.g); disposeTree(lane.g); rows.delete(r); }
+  // labirinto: guarda todas as fileiras (a abelha pode voltar pra buscar pacotinho)
+  if (!MAZE) for (const [r, lane] of rows) if (r < camF - rowsBelow - 6) { world.remove(lane.g); disposeTree(lane.g); rows.delete(r); }
 }
 
 // ---------- movimento ----------
@@ -1914,7 +1915,7 @@ function move(dx, dr) {
   const cx = Math.round(tx);
   if (cx < MINX || cx > MAXX) return;
   if (lane.type === 'grass' && lane.trees.has(cx)) { collide(lane.trees.get(cx), dx, dr, lane, cx); return; }
-  if (nr >= CT_R) { collide('block', dx, dr, lane, cx); return; }   // pistas do fim são barreira: só esbarra
+  if (nr >= CT_R) { collide('block', dx, dr, lane, cx); if (packs < PACK_TOTAL && bubbleT <= 0) missingPacks(); return; }   // pistas do fim são barreira: só esbarra
   hop = { t: 0, fx: player.x, fz: player.z, fy: player.y, tx, tz: -nr, nr };
   player.onLog = null;
   tone(260, .08, 'sawtooth', .03, 360);
@@ -2259,6 +2260,15 @@ function openCT() {
   [392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .2, 'triangle', .04, f * 1.01), i * 90));
   shake = Math.max(shake, .06);
 }
+function missingPacks() { // chegou no fim sem todos os pacotinhos: fala e balança a cabeça
+  const f = PACK_TOTAL - packs;
+  say(f === PACK_TOTAL ? 'Opa! Não posso chegar sem os pacotinhos… Bora voltar e pegar os 6!'
+    : `Opa! Ainda falta${f > 1 ? 'm' : ''} ${f} pacotinho${f > 1 ? 's' : ''}… Preciso voltar e buscar!`, 3.2);
+  face(0, -1); nope = { t: 0, base: hero.rotation.y };               // vira pra trás (o toque já leva de volta) e faz "não" com a cabeça
+  tone(330, .12, 'square', .04, 220); setTimeout(() => tone(247, .16, 'square', .04, 180), 130);
+  if (!packs) packHud.classList.remove('off');                        // mostra o 0/6 pra deixar claro o que falta
+  packHud.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 450, iterations: 2 });
+}
 function reachCT() { // chegou no marcador: explosão dourada e começa o final
   if (ct && ct.mk) {
     ct.reached = true;
@@ -2434,7 +2444,10 @@ function land() {
     }
   }
   if (nr >= MARK_R - 4) openCT();
-  if (nr === MARK_R && player.x === CT_X) return reachCT();
+  if (nr === MARK_R && player.x === CT_X) {
+    if (packs >= PACK_TOTAL) return reachCT();
+    return missingPacks();                                           // sem os 6 pacotinhos: não termina, precisa voltar
+  }
   const sp = gen.trig.get(`${nr},${player.x}`);
   if (sp && !sp.done) startSpecial(sp);
   else if (lane.gate && lane.gate.story && !lane.gate.done && player.x === lane.gate.x) startStory(lane);
@@ -2630,12 +2643,9 @@ function update(dt) {
         if (lane.items.some(hit) || (lane.extra && lane.extra.some(hit))) die('hit');
       } else if (lane.rail && lane.rail.state === 'pass' && Math.abs(lane.rail.x - player.x) < lane.rail.len / 2 + 0.2) die('train');
     }
-    // câmera avança sozinha
-    const want = player.r + 4;
-    if (want > camF) camF += (want - camF) * Math.min(1, dt * 3);
-    if (started && camF < END + 2 && !story && player.r < END) camF += (0.14 + Math.min(0.15, score / 400)) * dt;
-    camF = Math.min(camF, CT_R + END_LANES - 0.15 - rowsBelow);   // trava no fim: só as 3 primeiras pistas aparecem no topo da tela
-    if (!story && camF - player.r > rowsBelow - 0.6) die('slow');
+    // câmera segue a abelha (pra frente e pra trás): sem avanço automático
+    const want = Math.min(-player.z + 4, CT_R + END_LANES - 0.15 - rowsBelow);   // trava no fim: só as 3 primeiras pistas aparecem no topo da tela
+    camF += (want - camF) * Math.min(1, dt * 5);
     // 5 s sem colidir com nada
     if (started && state === 'play') {
       noHit += dt;
