@@ -942,6 +942,7 @@ function makeDecor(g, x, lane) { // cenário fora da área jogável
   else if (k < .52) makePlanter(g, x);
   else if (k < .58) makeGarden(g, x);
   else if (k < .65) makeRolledMats(g, x);
+  else if (k < .85) makeVariety(g, x, Math.random(), lane);
   else makeTree(g, x);
 }
 // Obstáculos de academia (ocupam 1 casa)
@@ -1118,7 +1119,145 @@ function makeKettlePair(g, x) { // kettlebells de tamanhos diferentes
     box(g, s * 0.76, s * 0.16, s * 0.16, c, x + dx, 0.06 + s * 1.3, dz);
   }
 }
-const WALL_THEMES = ['rack', 'rack', 'plates', 'kettle', 'bench', 'tread'];
+// ---------- mais aparelhos (variedade: nem tudo é peso preto) ----------
+const GK = 0x1c1d20, GS = 0xc0c6ce, GPAD = 0x1f2023, WOOD = 0xc4925f, WOOD2 = 0xa8784b, GY = 0xf5c518, GRED = 0xc8332b;
+function makeSpinBike(g, x) { // bike de spinning (de costas pra câmera)
+  for (const z of [-0.3, 0.3]) box(g, 0.44, 0.05, 0.1, GK, x, 0.025, z);
+  box(g, 0.08, 0.08, 0.62, GK, x, 0.12, 0);
+  box(g, 0.09, 0.02, 0.32, GY, x, 0.17, 0, false);                          // faixa amarela no quadro
+  box(g, 0.08, 0.4, 0.4, GK, x, 0.38, -0.24);                               // volante
+  box(g, 0.09, 0.2, 0.2, GS, x, 0.38, -0.24, false);
+  box(g, 0.07, 0.5, 0.07, GK, x, 0.4, 0.2);                                 // canote
+  box(g, 0.16, 0.06, 0.22, 0x2a2b2e, x, 0.68, 0.22);                        // selim
+  box(g, 0.07, 0.55, 0.07, GK, x, 0.5, -0.16);
+  box(g, 0.34, 0.05, 0.07, GK, x, 0.8, -0.18);                              // guidão
+  box(g, 0.14, 0.08, 0.03, 0xffb547, x, 0.86, -0.24, false);                // visor âmbar
+}
+function makeRower(g, x) { // remo ergômetro
+  box(g, 0.12, 0.06, 0.92, 0xb8bcc2, x, 0.16, 0.02);                        // trilho de alumínio
+  box(g, 0.36, 0.08, 0.08, GK, x, 0.05, 0.42);
+  box(g, 0.3, 0.34, 0.26, GK, x, 0.2, -0.34);                               // caixa da ventoinha
+  box(g, 0.31, 0.14, 0.14, 0x3a3d42, x, 0.22, -0.34, false);
+  box(g, 0.02, 0.06, 0.18, GY, x + 0.155, 0.26, -0.34, false);
+  for (const s of [-1, 1]) box(g, 0.1, 0.14, 0.04, GK, x + s * 0.09, 0.24, -0.16).rotation.x = -0.5;   // pedaleiras
+  box(g, 0.2, 0.06, 0.18, 0x2a2b2e, x, 0.22, 0.12);                         // banco
+  box(g, 0.28, 0.03, 0.03, GS, x, 0.34, -0.2, false);                       // manopla
+}
+function makePowerRack(g, x) { // gaiola de agachamento com barra, sobre plataforma de madeira
+  box(g, 0.46, 0.02, 0.86, WOOD, x, 0.06, 0, false, true);
+  for (const dx of [-0.36, 0.36]) for (const dz of [-0.32, 0.32]) box(g, 0.07, 1.3, 0.07, GK, x + dx, 0.65, dz);
+  for (const dz of [-0.32, 0.32]) box(g, 0.8, 0.07, 0.07, GRED, x, 1.3, dz, false);   // travessa vermelha (como nas fotos)
+  for (const dx of [-0.36, 0.36]) box(g, 0.07, 0.07, 0.64, GK, x + dx, 1.3, 0, false);
+  box(g, 0.98, 0.035, 0.035, GS, x, 0.95, 0.32, false);                     // barra nos ganchos
+  for (const s of [-1, 1]) {
+    box(g, 0.06, 0.36, 0.36, GK, x + s * 0.44, 0.95, 0.32);
+    box(g, 0.065, 0.06, 0.2, GY, x + s * 0.44, 0.95, 0.32, false);           // letreiro amarelo da anilha
+  }
+}
+function makeCableStation(g, x) { // coluna de polia "Sportmania" + banco
+  box(g, 0.3, 1.3, 0.3, GK, x - 0.2, 0.65, -0.18);
+  box(g, 0.06, 1.0, 0.02, GS, x - 0.2, 0.7, -0.025, false);                 // faixa prateada
+  box(g, 0.06, 0.06, 0.4, GK, x - 0.2, 1.2, 0.08, false);                   // braço da polia
+  box(g, 0.015, 0.6, 0.015, 0x555555, x - 0.2, 0.9, 0.27, false);           // cabo
+  box(g, 0.18, 0.04, 0.04, GS, x - 0.2, 0.6, 0.27, false);                  // pegador
+  box(g, 0.3, 0.08, 0.5, GPAD, x + 0.22, 0.42, 0.05);                       // banco
+  for (const dz of [-0.15, 0.25]) box(g, 0.06, 0.38, 0.06, GK, x + 0.22, 0.19, dz);
+}
+function makeLegExt(g, x) { // cadeira extensora com coluna de placas
+  box(g, 0.26, 1.1, 0.26, GK, x + 0.27, 0.55, -0.2);
+  box(g, 0.05, 0.8, 0.02, GS, x + 0.27, 0.6, -0.065, false);
+  box(g, 0.08, 0.06, 0.02, GY, x + 0.27, 0.35, -0.065, false);              // adesivo de aviso
+  box(g, 0.42, 0.1, 0.42, GPAD, x - 0.08, 0.45, 0.02);                      // assento
+  box(g, 0.42, 0.5, 0.1, GPAD, x - 0.08, 0.72, -0.2);                       // encosto
+  box(g, 0.06, 0.4, 0.06, GK, x - 0.08, 0.2, 0.05);
+  box(g, 0.5, 0.05, 0.06, GK, x - 0.08, 0.025, 0.05, false);
+  box(g, 0.05, 0.32, 0.05, GK, x + 0.18, 0.32, 0.26);                       // alavanca
+  box(g, 0.46, 0.1, 0.1, GPAD, x - 0.06, 0.18, 0.32);                       // rolo
+}
+function makePlyoBoxes(g, x) { // steps de espuma cinza empilhados, etiqueta vermelha (como na foto)
+  const F = 0x55575b, FT = 0x6a6c70;
+  for (let i = 0; i < 3; i++) {
+    const w = 0.56 - i * 0.04, y = 0.09 + i * 0.18;
+    box(g, w, 0.17, 0.46, F, x - 0.1, y, 0.04);
+    box(g, w - 0.02, 0.01, 0.44, FT, x - 0.1, y + 0.09, 0.04, false);
+    box(g, 0.14, 0.06, 0.01, GRED, x - 0.24, y, 0.275, false);              // etiqueta vermelha
+    box(g, 0.1, 0.05, 0.01, 0xf0efea, x + 0.02, y, 0.275, false);           // "Step 15"
+  }
+  box(g, 0.28, 0.13, 0.28, F, x + 0.3, 0.065, -0.24);
+  box(g, 0.1, 0.04, 0.01, GRED, x + 0.26, 0.07, -0.095, false);
+}
+function medBall(g, x, y, z, s, c) { // bola "voxel": três caixas cruzadas
+  box(g, s, s * 0.7, s * 0.7, c, x, y, z);
+  box(g, s * 0.7, s, s * 0.7, c, x, y, z, false);
+  box(g, s * 0.7, s * 0.7, s, c, x, y, z, false);
+}
+const BALL_COLORS = [GY, GK, 0x3a3d42, GY, 0x55575b];
+function makeBallRack(g, x) { // prateleira de medicine balls coloridas
+  for (const dx of [-0.42, 0.42]) box(g, 0.05, 0.8, 0.36, GK, x + dx, 0.4, -0.1);
+  for (const y of [0.1, 0.48]) {
+    box(g, 0.86, 0.04, 0.34, GK, x, y, -0.1, false);
+    for (let i = 0; i < 3; i++) medBall(g, x - 0.26 + i * 0.26, y + 0.14, -0.1, 0.22, BALL_COLORS[Math.floor(hrand(x * 7 + i, y * 10, 17) * BALL_COLORS.length)]);
+  }
+}
+function makeBattleRope(g, x) { // corda naval enrolada no chão, presa num poste
+  box(g, 0.1, 0.5, 0.1, GK, x - 0.34, 0.25, -0.32);
+  for (let l = 0; l < 3; l++) {                                            // voltas do rolo (tangentes ao círculo)
+    const r = 0.26 - l * 0.07, n = 14 - l * 3;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      box(g, 2 * Math.PI * r / n + 0.03, 0.08, 0.08, l % 2 ? 0x2a2b2e : 0x35373b, x + 0.06 + Math.cos(a) * r, 0.04 + l * 0.05, 0.06 + Math.sin(a) * r, l === 2).rotation.y = a + Math.PI / 2;
+    }
+  }
+  box(g, 0.1, 0.09, 0.09, GY, x + 0.32, 0.05, 0.34, false);                 // ponta com fita amarela
+}
+const SHIRT_STACK = [0xf0efea, 0x8a9a7a, GK, 0x6b6f75, 0xd9c7a8];
+function makeShop(g, x) { // lojinha: balcão de madeira e prateleira preta com camisetas dobradas
+  box(g, 0.84, 0.45, 0.4, WOOD, x, 0.225, 0.18);
+  box(g, 0.86, 0.04, 0.42, 0x2a2b2e, x, 0.47, 0.18, false);
+  for (const dx of [-0.4, 0.4]) box(g, 0.04, 1.1, 0.04, GK, x + dx, 0.55, -0.3);
+  for (const y of [0.55, 0.9]) {
+    box(g, 0.84, 0.03, 0.26, 0x2a2b2e, x, y, -0.3, false);
+    for (let i = 0; i < 3; i++) box(g, 0.2, 0.1, 0.18, SHIRT_STACK[Math.floor(hrand(x * 3 + i, y * 10, 19) * SHIRT_STACK.length)], x - 0.26 + i * 0.26, y + 0.065, -0.3);
+  }
+  for (let i = 0; i < 2; i++) box(g, 0.22, 0.06, 0.18, SHIRT_STACK[(i + Math.abs(x)) % SHIRT_STACK.length], x - 0.15 + i * 0.3, 0.52, 0.18, false);
+}
+function makeStairClimber(g, x) { // simulador de escada (escada infinita), como na entrada da foto
+  box(g, 0.62, 0.1, 0.9, GK, x, 0.05, 0.02);
+  for (let i = 0; i < 4; i++) {                                            // degraus subindo pro fundo
+    box(g, 0.48, 0.05, 0.16, 0x2a2b2e, x, 0.16 + i * 0.13, 0.28 - i * 0.16);
+    box(g, 0.48, 0.02, 0.02, GS, x, 0.19 + i * 0.13, 0.36 - i * 0.16, false);
+  }
+  box(g, 0.62, 0.72, 0.12, GK, x, 0.46, -0.36);                            // corpo traseiro
+  box(g, 0.02, 0.5, 0.06, GS, x + 0.32, 0.46, -0.36, false);
+  for (const s of [-1, 1]) {
+    const rail = box(g, 0.05, 0.05, 0.86, GK, x + s * 0.3, 0.95, -0.02); rail.rotation.x = 0.55;   // corrimãos
+    box(g, 0.05, 0.62, 0.05, GK, x + s * 0.3, 0.42, 0.3);
+  }
+  box(g, 0.3, 0.16, 0.06, GK, x, 1.12, -0.36);
+  box(g, 0.2, 0.08, 0.02, 0xffb547, x, 1.12, -0.32, false);                 // painel âmbar
+}
+function makePlateTree(g, x) { // suporte vertical com anilhas pretas de letreiro amarelo
+  box(g, 0.56, 0.05, 0.5, GK, x, 0.025, 0);
+  box(g, 0.07, 0.95, 0.07, GK, x, 0.5, 0);
+  for (const [y, s] of [[0.32, 0.56], [0.62, 0.46], [0.88, 0.36]]) for (const d of [-1, 1]) {
+    box(g, 0.2, 0.03, 0.03, GS, x + d * 0.1, y, 0, false);                  // pino
+    box(g, 0.07, s, s, GK, x + d * 0.17, y, 0);
+    box(g, 0.075, s * 0.16, s * 0.6, GY, x + d * 0.17, y + s * 0.18, 0, false);   // letreiro amarelo
+    box(g, 0.075, s * 0.2, s * 0.2, GS, x + d * 0.17, y, 0, false);
+  }
+}
+// sorteio de um aparelho "variado" (k entre 0 e 1)
+function makeVariety(g, x, k, lane) {
+  if (k < .14) makeStairClimber(g, x);
+  else if (k < .26) makePlateTree(g, x);
+  else if (k < .38) makePowerRack(g, x);
+  else if (k < .5) makeCableStation(g, x);
+  else if (k < .62) makeLegExt(g, x);
+  else if (k < .74) makePlyoBoxes(g, x);
+  else if (k < .86) makeBallRack(g, x);
+  else makeBattleRope(g, x);
+}
+const WALL_THEMES = ['rack', 'cardio', 'power', 'cable', 'func', 'bench', 'tread', 'mix', 'cable', 'func', 'cardio', 'plates'];
 // uma sequência de casas bloqueadas vira UM bloco: mesmo piso de borracha e o mesmo tipo de aparelho lado a lado
 function wallRun(g, lane, r, c0, c1, ch) {
   const x0 = c0 - 4, x1 = c1 - 4, n = c1 - c0 + 1, cx = (x0 + x1) / 2;
@@ -1130,25 +1269,37 @@ function wallRun(g, lane, r, c0, c1, ch) {
   }
   for (let x = x0; x <= x1; x++) {
     const k = hrand(r, x, 7);
-    if (theme === 'rack') makeDbRack(g, x);
-    else if (theme === 'plates') (x - x0) % 2 ? makeKettlePair(g, x) : makeTree(g, x, 'plates');
+    if (theme === 'rack') { if (n >= 3 && (x - x0) % 3 === 1) makeBallRack(g, x); else makeDbRack(g, x); }
+    else if (theme === 'plates') (x - x0) % 2 ? makePlyoBoxes(g, x) : makePlateTree(g, x);
     else if (theme === 'kettle') makeKettlePair(g, x);
     else if (theme === 'bench') { if (n >= 3 && k < .3) makeBencher(g, x, lane); else makeTree(g, x, 'bench'); }
     else if (theme === 'tread') { if (k < .5) makeTreadRunner(g, x, lane); else makeTreadmill(g, x); }
+    else if (theme === 'cardio') (x - x0) % 2 ? makeTreadmill(g, x) : makeStairClimber(g, x);
+    else if (theme === 'power') (x - x0) % 2 ? makePlateTree(g, x) : makePowerRack(g, x);
+    else if (theme === 'cable') (x - x0) % 2 ? makeLegExt(g, x) : makeCableStation(g, x);
+    else if (theme === 'func') { const f = (x - x0 + Math.floor(k * 3)) % 4; if (f === 0) makePlyoBoxes(g, x); else if (f === 1) makeBallRack(g, x); else if (f === 2) makeBattleRope(g, x); else makePlateTree(g, x); }
+    else if (theme === 'mix') makeVariety(g, x, k, lane);
     else if (theme === 'agua') makeWaterCooler(g, x, lane, k < .6);
     else if (theme === 'along') makeStretcher(g, x, lane, Math.floor(k * 3));
   }
 }
 // cenário fora da área jogável, em blocos de 4 fileiras com um tema por lado (fica agrupado, não salpicado)
-const SIDE_THEMES = ['tread', 'rack', 'along', 'plants', 'bench', 'plates'];
+const SIDE_THEMES_OLD = ['tread', 'rack', 'along', 'plants', 'bench', 'plates'];   // sorteio original: plantas (e racks com jiboia) ficam onde estavam
+const SIDE_THEMES = ['tread', 'cardio', 'along', 'cable', 'func', 'shop', 'power'];
 function decorZone(g, lane, r) {
   for (const side of [-1, 1]) {
-    const z = Math.floor((r + 40) / 4), theme = SIDE_THEMES[Math.floor(hrand(z, side, 11) * SIDE_THEMES.length)];
+    const z = Math.floor((r + 40) / 4), h = hrand(z, side, 11), old = SIDE_THEMES_OLD[Math.floor(h * SIDE_THEMES_OLD.length)];
+    const theme = old === 'plants' || old === 'rack' ? old : SIDE_THEMES[Math.floor(h * SIDE_THEMES.length)];
     for (let i = 0; i < 6; i++) {
       const x = side * (5 + i), k = hrand(r, x, 13);
       if (i >= 3 && k < .45) continue;                                     // mais longe: vai rareando
       if (theme === 'tread') { if (i < 2 && k < .5) makeTreadRunner(g, x, lane); else makeTreadmill(g, x); }
       else if (theme === 'rack') makeDbRack(g, x);
+      else if (theme === 'cardio') (i % 2 ? makeTreadmill : makeStairClimber)(g, x);
+      else if (theme === 'cable') (i % 2 ? makeLegExt : makeCableStation)(g, x);
+      else if (theme === 'func') [makePlyoBoxes, makeBallRack, makeBattleRope][i % 3](g, x);
+      else if (theme === 'shop') { if (i < 2) makeShop(g, x); else if (i % 2) makePlanter(g, x); else makeGarden(g, x); }
+      else if (theme === 'power') (i % 2 ? makePlyoBoxes : makePowerRack)(g, x);
       else if (theme === 'along') { makeMat(g, x); if (i < 3 && k < .6) makeStretcher(g, x, lane, Math.floor(k * 5) % 3); }
       else if (theme === 'plants') { if (i % 2 === 0) makeGarden(g, x); else makePlanter(g, x); }
       else if (theme === 'bench') { if (i === 0 && k < .5) makeBencher(g, x, lane); else makeTree(g, x, 'bench'); }
@@ -1475,9 +1626,9 @@ function createLane(r) {
     const dir = bikes ? -1 : (Math.random() < .5 ? 1 : -1);          // bicicletas: direita → esquerda
     if (bikes) asphalt(g);
     else {
-      ground(g, 0xc4925f, 0x1f2023);
-      box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
-      box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
+      ground(g, 0x4a4c51, 0x1f2023);
+      box(g, 69, 0.02, 0.06, GY, 0, 0.01, 0.47, false);
+      box(g, 69, 0.02, 0.06, GY, 0, 0.01, -0.47, false);
     }
     const speed = (bikes ? rnd(2.3, 3.1) : runners ? rnd(1.7, 2.6) : rnd(1.6, 2.8)) * (1 + d * 0.5) * dir;
     // ciclistas e corredores dão arrancadas de tempos em tempos (a pista toda junto, então os espaços não mudam)
@@ -1533,9 +1684,9 @@ function createLane(r) {
     const bikes = gen.force !== undefined ? gen.force > .5 : Math.random() < .5;
     if (bikes) asphalt(g);                                       // asfalto da ciclovia
     else {
-      ground(g, 0xc4925f, 0x1f2023);                            // pista laranja do pelotão a pé
-      box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
-      box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
+      ground(g, 0x4a4c51, 0x1f2023);                            // pista do pelotão a pé
+      box(g, 69, 0.02, 0.06, GY, 0, 0.01, 0.47, false);
+      box(g, 69, 0.02, 0.06, GY, 0, 0.01, -0.47, false);
     }
     box(g, 0.12, 1.3, 0.12, 0x555555, MINX - 0.8, 0.65, 0.42);
     const lightMat = new THREE.MeshLambertMaterial({ color: 0x551111, emissive: 0x000000 }); lightMat.userData.own = true;
