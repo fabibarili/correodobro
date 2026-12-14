@@ -504,11 +504,11 @@ const app = document.getElementById('app');
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2f333b);
+scene.background = new THREE.Color(0x1b1c1f);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.5, 45);   // faixa curta = mais precisão de profundidade
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.75));
-const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+scene.add(new THREE.HemisphereLight(0xf4f6f8, 0x8a7a66, 0.8));
+const sun = new THREE.DirectionalLight(0xfff3e2, 1.1);
 sun.castShadow = true;
 const SH_EXT = 14;                                  // meia largura da área de sombra
 sun.shadow.mapSize.set(TIERS[tier].sh, TIERS[tier].sh);
@@ -643,6 +643,63 @@ function ground(g, cPlay, cSide, y = -0.15, h = 0.3) {
   box(g, 30, h, 1, cSide, 19.5, y, 0, false, true);
 }
 
+function gymFloor(g, alt) { // borracha preta em placas (área de treino) + porcelanato claro (circulação)
+  ground(g, alt ? 0xd3d4d1 : 0xcbccc9, alt ? 0x232427 : 0x1f2023);
+  for (let x = -4; x <= 4; x += 2) box(g, 0.02, 0.006, 1, 0xb4b5b2, x + 0.5, 0.003, 0, false);   // rejunte do porcelanato
+  box(g, 9, 0.006, 0.02, 0xb4b5b2, 0, 0.003, 0.5, false);
+  for (const s of [-1, 1]) {
+    box(g, 0.06, 0.02, 1, 0xf5c518, s * 4.53, 0.01, 0, false);                     // borda amarela da área de borracha
+    for (let x = 5.5; x <= 18; x += 1) box(g, 0.02, 0.006, 1, 0x151618, s * x, 0.003, 0, false);   // juntas das placas de borracha
+  }
+  box(g, 30, 0.006, 0.02, 0x151618, -19.5, 0.003, 0.5, false);
+  box(g, 30, 0.006, 0.02, 0x151618, 19.5, 0.003, 0.5, false);
+}
+function makePlanter(g, x) { // floreira preta com espadas-de-são-jorge (como na recepção)
+  box(g, 0.86, 0.36, 0.5, 0x1b1c1f, x, 0.18, 0);
+  box(g, 0.8, 0.03, 0.44, 0x7a4a2a, x, 0.37, 0, false);
+  for (let i = 0; i < 4; i++) {
+    const dx = -0.3 + i * 0.2, h = 0.4 + Math.random() * 0.3;
+    box(g, 0.07, h, 0.05, i % 2 ? 0x5f7d3a : 0x7a9a45, x + dx, 0.38 + h / 2, Math.random() * 0.16 - 0.08);
+    box(g, 0.075, h * 0.7, 0.055, 0xc9c766, x + dx + 0.01, 0.38 + h * 0.35, 0.0, false);
+  }
+}
+function addPothos(g, x, y, z) { // vaso preto com jiboia caindo (em cima de racks)
+  const LV = [0x4f7a2a, 0x6f9a3a, 0x8fb447, 0xc9cf5a];
+  box(g, 0.26, 0.18, 0.26, 0x1b1c1f, x, y + 0.09, z);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, r = 0.1 + Math.random() * 0.06;
+    const lf = box(g, 0.13, 0.1, 0.05, LV[i % 4], x + Math.cos(a) * r, y + 0.22 + Math.random() * 0.06, z + Math.sin(a) * r, false);
+    lf.rotation.y = -a; lf.rotation.z = 0.4;
+  }
+  for (let v = 0; v < 4; v++) {                                            // ramas caindo pela frente
+    const vx = x - 0.24 + v * 0.16, len = 3 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < len; j++) {
+      const lf = box(g, 0.11, 0.09, 0.04, LV[(v + j) % 4], vx + (j % 2 ? 0.04 : -0.03), y + 0.12 - j * 0.12, z + 0.17, false);
+      lf.rotation.z = j % 2 ? 0.5 : -0.5;
+    }
+  }
+}
+function makeGarden(g, x) { // estrutura preta com jiboia caindo e samambaia (como no mezanino das fotos)
+  const H = 1.25, LV = [0x4f7a2a, 0x6f9a3a, 0x8fb447, 0xc9cf5a];         // folhas: verde com variegado amarelado
+  for (const dx of [-0.38, 0.38]) for (const dz of [-0.3, 0.3]) box(g, 0.05, H, 0.05, 0x17181a, x + dx, H / 2, dz);
+  for (const dz of [-0.3, 0.3]) box(g, 0.84, 0.05, 0.05, 0x17181a, x, H, dz, false);
+  box(g, 0.84, 0.03, 0.66, 0x2a2b2e, x, H, 0, false);                     // prateleira
+  box(g, 0.8, 0.02, 0.03, 0xffb547, x, H - 0.04, 0.3, false);             // fita de LED âmbar
+  for (const dx of [-0.18, 0.18]) {                                        // vasinhos pretos
+    box(g, 0.24, 0.16, 0.24, 0x1b1c1f, x + dx, H + 0.09, 0);
+    for (let i = 0; i < 6; i++) {                                          // samambaia: folhas longas em leque
+      const a = i / 6 * Math.PI * 2, f = box(g, 0.28, 0.03, 0.08, i % 2 ? 0x8fbf3a : 0x7aa834, x + dx + Math.cos(a) * 0.14, H + 0.2, Math.sin(a) * 0.16, false);
+      f.rotation.y = -a; f.rotation.z = Math.cos(a) * 0.5;
+    }
+  }
+  for (let v = 0; v < 7; v++) {                                            // jiboia caindo pela frente e pelos lados
+    const vx = x - 0.36 + v * 0.12, len = 3 + Math.floor(Math.random() * 4), side = v % 3 === 0 ? -0.33 : 0.33;
+    for (let j = 0; j < len; j++) {
+      const lf = box(g, 0.11, 0.09, 0.04, LV[(v + j) % 4], vx + (j % 2 ? 0.04 : -0.03), H - 0.02 - j * 0.13, side + (side > 0 ? 0.02 : -0.02), false);
+      lf.rotation.z = (j % 2 ? 0.5 : -0.5);
+    }
+  }
+}
 // ---------- modelos ----------
 // Abelha (personagem original): corpo listrado, faixa de suor, asas que batem
 const wingMat = new THREE.MeshLambertMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.75, depthWrite: false });
@@ -750,7 +807,7 @@ function makeCar() { // anilha rolando
 const SKINS = [0xf1c27d, 0xd9a066, 0xa86b3c, 0x7a4a26, 0xffdbac];
 let lastSkin = SKINS[0];
 const pickSkin = () => (lastSkin = SKINS[ri(SKINS.length)]);   // guarda a pele de quem foi criado por último
-const SHIRTS = [0xe74c3c, 0x2f7de1, 0x27ae60, 0xf39c12, 0x8e44ad, 0x1abc9c, 0xffffff, 0x222222];
+const SHIRTS = [0x1c1c1e, 0xffffff, 0x6b6f75, 0xf5c518, 0x1c1c1e, 0xe9e9e6, 0x2c4a6e, 0x222222];
 function makeRunner(limbs, ph) {
   const p = new THREE.Group(); p.userData.flat = true;
   const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
@@ -773,7 +830,7 @@ function makeRunner(limbs, ph) {
 }
 const HERO_SCALE = 1.25;   // abelha um pouco maior dentro da fase
 // Ciclista (voxel original), virado para +x
-const BIKE_COLORS = [0xe74c3c, 0x2f7de1, 0xffc61a, 0x27ae60, 0x8e44ad, 0xff7f50];
+const BIKE_COLORS = [0x1c1d20, 0xf5c518, 0xd8d8d4, 0x1c1d20, 0x6b6f75, 0xf5c518];
 function makeCyclist(limbs, wheels, ph) {
   const p = new THREE.Group(); p.userData.flat = true;
   const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], F = BIKE_COLORS[ri(BIKE_COLORS.length)];
@@ -840,10 +897,10 @@ function makeRunnerGroup() { // 1 a 3 pessoas correndo juntas na pista
   return g;
 }
 function asphalt(g) { // pista que imita asfalto
-  ground(g, 0x3b3d42, 0x2d2f33);
-  for (let k = 0; k < 40; k++) { const hh = 0.008 + k * 0.0002; box(g, 0.07, hh, 0.07, Math.random() < .5 ? 0x4a4c52 : 0x313337, rnd(-4.4, 4.4), hh / 2, rnd(-0.42, 0.42), false); }
-  box(g, 69, 0.02, 0.05, 0xf4f0ea, 0, 0.01, 0.45, false);
-  box(g, 69, 0.02, 0.05, 0xf4f0ea, 0, 0.01, -0.45, false);
+  ground(g, 0x2e3033, 0x1f2023);
+  for (let k = 0; k < 40; k++) { const hh = 0.008 + k * 0.0002; box(g, 0.07, hh, 0.07, Math.random() < .5 ? 0x3e4044 : 0x2c2e31, rnd(-4.4, 4.4), hh / 2, rnd(-0.42, 0.42), false); }
+  box(g, 69, 0.02, 0.05, 0xd8d8d4, 0, 0.01, 0.45, false);
+  box(g, 69, 0.02, 0.05, 0xd8d8d4, 0, 0.01, -0.45, false);
   for (let x = -20; x <= 20; x += 1.4) box(g, 0.6, 0.02, 0.06, 0xffc61a, x, 0.01, 0, false);
 }
 function makeTrain() { // pelotão de pessoas correndo
@@ -886,18 +943,18 @@ function makeBarbell() { // barra ocupando 2 pistas (eixo ao longo de z)
   g.userData.spin = [sp]; g.userData.r = R; g.userData.signed = true; g.userData.len = 0.92;
   return g;
 }
-const MAT_COLORS = [0x8e44ad, 0x16a085, 0xe84393, 0x2f7de1, 0xff7f50];
+const MAT_COLORS = [0x1c1d20, 0x2a2c30, 0x1c1d20, 0xf5c518, 0x3a3c40];
 function makeTreadmill(g, x) { // esteira (console virado para o fundo)
-  box(g, 0.76, 0.14, 0.96, 0x2a2d33, x, 0.07, 0);
+  box(g, 0.76, 0.14, 0.96, 0x1a1b1e, x, 0.07, 0);
   box(g, 0.6, 0.02, 0.86, 0x15171a, x, 0.15, 0.02, false, true);
-  box(g, 0.06, 0.05, 0.96, 0x9aa0a8, x - 0.35, 0.16, 0, false);
-  box(g, 0.06, 0.05, 0.96, 0x9aa0a8, x + 0.35, 0.16, 0, false);
-  box(g, 0.06, 0.78, 0.06, 0x9aa0a8, x - 0.31, 0.52, -0.42);
-  box(g, 0.06, 0.78, 0.06, 0x9aa0a8, x + 0.31, 0.52, -0.42);
-  box(g, 0.06, 0.05, 0.32, 0x9aa0a8, x - 0.31, 0.82, -0.26, false);
-  box(g, 0.06, 0.05, 0.32, 0x9aa0a8, x + 0.31, 0.82, -0.26, false);
-  box(g, 0.7, 0.24, 0.16, 0x2a2d33, x, 0.94, -0.42);
-  box(g, 0.42, 0.13, 0.02, 0x4fd1ff, x, 0.96, -0.33, false);
+  box(g, 0.06, 0.05, 0.96, 0x3a3d42, x - 0.35, 0.16, 0, false);
+  box(g, 0.06, 0.05, 0.96, 0x3a3d42, x + 0.35, 0.16, 0, false);
+  box(g, 0.06, 0.78, 0.06, 0x3a3d42, x - 0.31, 0.52, -0.42);
+  box(g, 0.06, 0.78, 0.06, 0x3a3d42, x + 0.31, 0.52, -0.42);
+  box(g, 0.06, 0.05, 0.32, 0x3a3d42, x - 0.31, 0.82, -0.26, false);
+  box(g, 0.06, 0.05, 0.32, 0x3a3d42, x + 0.31, 0.82, -0.26, false);
+  box(g, 0.7, 0.24, 0.16, 0x1a1b1e, x, 0.94, -0.42);
+  box(g, 0.42, 0.13, 0.02, 0xffb547, x, 0.96, -0.33, false);
 }
 function makeMat(g, x, walk) { // colchonete no chão
   const c = MAT_COLORS[ri(MAT_COLORS.length)];
@@ -939,8 +996,8 @@ function makeLifter(g, x, lane) { // rosca direta com halteres, em cima de um co
 function makeBencher(g, x, lane) { // supino: deitado no banco empurrando a barra
   const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)];
   box(g, 0.34, 0.1, 0.84, 0x1f1f24, x, 0.36, 0);
-  for (const z of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0x9aa0a8, x, 0.16, z);
-  for (const s of [-1, 1]) box(g, 0.05, 0.9, 0.05, 0x9aa0a8, x + s * 0.4, 0.45, -0.32);   // suporte da barra
+  for (const z of [-0.3, 0.3]) box(g, 0.08, 0.3, 0.08, 0x3a3d42, x, 0.16, z);
+  for (const s of [-1, 1]) box(g, 0.05, 0.9, 0.05, 0x3a3d42, x + s * 0.4, 0.45, -0.32);   // suporte da barra
   box(g, 0.3, 0.14, 0.44, T, x, 0.48, -0.02);                               // tronco deitado
   box(g, 0.22, 0.2, 0.2, S, x, 0.5, -0.32);                                 // cabeça
   for (const s of [-1, 1]) {                                                // pernas pro chão
@@ -982,7 +1039,9 @@ function makeDecor(g, x, lane) { // cenário fora da área jogável
     return;
   }
   if (k < .3) makeTreadmill(g, x);
-  else if (k < .55) makeMat(g, x);
+  else if (k < .45) makeMat(g, x);
+  else if (k < .52) makePlanter(g, x);
+  else if (k < .58) makeGarden(g, x);
   else if (k < .65) makeRolledMats(g, x);
   else makeTree(g, x);
 }
@@ -994,7 +1053,7 @@ function makeTree(g, x, kind) {
     const n = 2 + ri(4);
     for (let i = 0; i < n; i++) box(g, 0.8 - i * 0.08, 0.14, 0.8 - i * 0.08, PLATE_COLORS[ri(5)], x, 0.07 + i * 0.15, 0);
   } else if (t === 1) { // kettlebell
-    const c = [0x2a2a2a, 0xe67e22, 0x2f7de1][ri(3)];
+    const c = [0x1c1d20, 0x2a2c30, 0xf5c518][ri(3)];
     box(g, 0.62, 0.55, 0.62, c, x, 0.3, 0);
     box(g, 0.1, 0.32, 0.1, c, x - 0.2, 0.7, 0);
     box(g, 0.1, 0.32, 0.1, c, x + 0.2, 0.7, 0);
@@ -1007,14 +1066,14 @@ function makeTree(g, x, kind) {
     }
   } else if (t === 3) { // banco de supino
     box(g, 0.34, 0.12, 0.84, 0x1f1f24, x, 0.42, 0);
-    box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, 0.3);
-    box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, -0.3);
-    box(g, 0.5, 0.05, 0.08, 0x9aa0a8, x, 0.02, 0.3, false);
-    box(g, 0.5, 0.05, 0.08, 0x9aa0a8, x, 0.02, -0.3, false);
+    box(g, 0.08, 0.36, 0.08, 0x3a3d42, x, 0.18, 0.3);
+    box(g, 0.08, 0.36, 0.08, 0x3a3d42, x, 0.18, -0.3);
+    box(g, 0.5, 0.05, 0.08, 0x3a3d42, x, 0.02, 0.3, false);
+    box(g, 0.5, 0.05, 0.08, 0x3a3d42, x, 0.02, -0.3, false);
   } else { // saco de pancada
     box(g, 0.1, 1.9, 0.1, 0x3a3f47, x - 0.32, 0.95, 0);
     box(g, 0.4, 0.08, 0.08, 0x3a3f47, x - 0.12, 1.86, 0, false);
-    box(g, 0.48, 0.9, 0.48, 0xc0392b, x, 1.05, 0);
+    box(g, 0.48, 0.9, 0.48, 0x1f2023, x, 1.05, 0);
     box(g, 0.5, 0.1, 0.5, 0x1f1f24, x, 1.45, 0, false);
   }
 }
@@ -1064,13 +1123,13 @@ function pulseHex(p, t) { // brilho pulsando
   const k = 1 + Math.sin(t * 7) * 0.12; g.scale.x = g.scale.z = 0.27 * k;
 }
 function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a plataforma
-  box(g, 0.92, 0.08, 0.92, 0x2a2d33, x, 0.04, 0);
+  box(g, 0.92, 0.08, 0.92, 0x1a1b1e, x, 0.04, 0);
   for (const s of [-1, 1]) {
-    const rail = box(g, 0.06, 0.06, 1.1, 0x9aa0a8, x + s * 0.3, 0.5, -0.05); rail.rotation.x = -0.75;
-    box(g, 0.06, 0.5, 0.06, 0x9aa0a8, x + s * 0.3, 0.25, 0.32);
+    const rail = box(g, 0.06, 0.06, 1.1, 0x3a3d42, x + s * 0.3, 0.5, -0.05); rail.rotation.x = -0.75;
+    box(g, 0.06, 0.5, 0.06, 0x3a3d42, x + s * 0.3, 0.25, 0.32);
   }
-  box(g, 0.44, 0.08, 0.34, 0xc0392b, x, 0.3, 0.28);                     // assento
-  const back = box(g, 0.44, 0.08, 0.36, 0xc0392b, x, 0.46, 0.44); back.rotation.x = 0.9;   // encosto
+  box(g, 0.44, 0.08, 0.34, 0x1f2023, x, 0.3, 0.28);                     // assento
+  const back = box(g, 0.44, 0.08, 0.36, 0x1f2023, x, 0.46, 0.44); back.rotation.x = 0.9;   // encosto
   const sl = new THREE.Group(); sl.position.set(x, 0.74, -0.32); g.add(sl);                 // plataforma + anilhas sobem juntas
   box(sl, 0.56, 0.46, 0.06, 0x3a3d44, 0, 0, 0).rotation.x = -0.75;
   for (const s of [-1, 1]) { box(sl, 0.1, 0.4, 0.4, 0x2a2a2a, s * 0.4, 0.12, 0.06); box(sl, 0.06, 0.06, 0.12, 0xc0c6ce, s * 0.47, 0.12, 0.06, false); }
@@ -1095,14 +1154,14 @@ function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a 
 const hrand = (a, b, s = 0) => { const h = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
 const waterMat = new THREE.MeshLambertMaterial({ color: 0x5fc3ff, transparent: true, opacity: 0.8 });
 function makeWaterCooler(g, x, lane, withPerson) { // bebedouro: galão azul, torneiras e copinhos
-  box(g, 0.86, 0.04, 0.86, 0x6fa8c9, x, 0.02, 0, false, true);                    // tapetinho azul (área da água)
+  box(g, 0.86, 0.04, 0.86, 0x1c1d20, x, 0.02, 0, false, true);                    // tapetinho azul (área da água)
   box(g, 0.42, 0.78, 0.38, 0xe9eef2, x - 0.1, 0.43, -0.1);
   box(g, 0.44, 0.06, 0.4, 0xc0c6ce, x - 0.1, 0.84, -0.1, false);
   box(g, 0.3, 0.38, 0.3, waterMat, x - 0.1, 1.06, -0.1);                           // galão
   box(g, 0.16, 0.06, 0.16, 0x2f7de1, x - 0.1, 1.27, -0.1, false);
   box(g, 0.05, 0.06, 0.05, 0x2f7de1, x - 0.18, 0.62, 0.1, false);                 // torneira fria
   box(g, 0.05, 0.06, 0.05, 0xe8343a, x - 0.02, 0.62, 0.1, false);                 // torneira natural
-  box(g, 0.3, 0.03, 0.16, 0x9aa0a8, x - 0.1, 0.47, 0.12, false);                  // bandeja
+  box(g, 0.3, 0.03, 0.16, 0x3a3d42, x - 0.1, 0.47, 0.12, false);                  // bandeja
   box(g, 0.08, 0.34, 0.08, 0xffffff, x + 0.2, 0.55, -0.2);                        // copinhos
   box(g, 0.04, 0.24, 0.04, 0xffffff, x + 0.32, 0.12, -0.12, false);
   for (const [dx, dz] of [[0.18, 0.28], [-0.32, 0.3]]) box(g, 0.1, 0.12, 0.1, 0xf4f0ea, x + dx, 0.06, dz, false);
@@ -1153,7 +1212,7 @@ function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
   }
 }
 function makeKettlePair(g, x) { // kettlebells de tamanhos diferentes
-  for (const [dx, dz, s, c] of [[-0.2, 0.12, 0.42, 0x3a3d44], [0.2, -0.12, 0.52, 0x2a2a2a], [0.22, 0.26, 0.32, 0xe67e22]]) {
+  for (const [dx, dz, s, c] of [[-0.2, 0.12, 0.42, 0x3a3d44], [0.2, -0.12, 0.52, 0x2a2a2a], [0.22, 0.26, 0.32, 0xf5c518]]) {
     box(g, s, s * 0.9, s, c, x + dx, 0.06 + s * 0.45, dz);
     box(g, s * 0.16, s * 0.5, s * 0.16, c, x + dx - s * 0.3, 0.06 + s * 1.05, dz);
     box(g, s * 0.16, s * 0.5, s * 0.16, c, x + dx + s * 0.3, 0.06 + s * 1.05, dz);
@@ -1165,7 +1224,7 @@ const WALL_THEMES = ['rack', 'rack', 'plates', 'kettle', 'bench', 'tread'];
 function wallRun(g, lane, r, c0, c1, ch) {
   const x0 = c0 - 4, x1 = c1 - 4, n = c1 - c0 + 1, cx = (x0 + x1) / 2;
   const theme = ch === 't' ? 'tread' : ch === 'A' ? 'agua' : ch === 'L' ? 'along' : WALL_THEMES[Math.floor(hrand(r, c0, 3) * WALL_THEMES.length)];
-  const base = theme === 'along' ? MAT_COLORS[Math.floor(hrand(r, c0, 5) * MAT_COLORS.length)] : theme === 'agua' ? null : 0x26282d;
+  const base = theme === 'along' ? MAT_COLORS[Math.floor(hrand(r, c0, 5) * MAT_COLORS.length)] : theme === 'agua' ? null : 0x17181a;
   if (base !== null) {
     box(g, n - 0.04, 0.05, 0.94, base, cx, 0.025, 0, false, true);
     if (theme !== 'along') for (const z of [-0.47, 0.47]) box(g, n - 0.04, 0.055, 0.05, 0xffc61a, cx, 0.03, z, false);
@@ -1182,7 +1241,7 @@ function wallRun(g, lane, r, c0, c1, ch) {
   }
 }
 // cenário fora da área jogável, em blocos de 4 fileiras com um tema por lado (fica agrupado, não salpicado)
-const SIDE_THEMES = ['tread', 'rack', 'along', 'mats', 'bench', 'plates'];
+const SIDE_THEMES = ['tread', 'rack', 'along', 'plants', 'bench', 'plates'];
 function decorZone(g, lane, r) {
   for (const side of [-1, 1]) {
     const z = Math.floor((r + 40) / 4), theme = SIDE_THEMES[Math.floor(hrand(z, side, 11) * SIDE_THEMES.length)];
@@ -1192,7 +1251,7 @@ function decorZone(g, lane, r) {
       if (theme === 'tread') { if (i < 2 && k < .5) makeTreadRunner(g, x, lane); else makeTreadmill(g, x); }
       else if (theme === 'rack') makeDbRack(g, x);
       else if (theme === 'along') { makeMat(g, x); if (i < 3 && k < .6) makeStretcher(g, x, lane, Math.floor(k * 5) % 3); }
-      else if (theme === 'mats') { if (i % 3 === 2) makeRolledMats(g, x); else makeMat(g, x); }
+      else if (theme === 'plants') { if (i % 2 === 0) makeGarden(g, x); else makePlanter(g, x); }
       else if (theme === 'bench') { if (i === 0 && k < .5) makeBencher(g, x, lane); else makeTree(g, x, 'bench'); }
       else { if (i === 0 && k < .4) makeLifter(g, x, lane); else if (i % 2) makeKettlePair(g, x); else makeTree(g, x, 'plates'); }
     }
@@ -1206,7 +1265,7 @@ const TALKS = { esteira: 'Dá pra aumentar isso aí, hein!', rosca: 'É 10 ou 12
 // fileira do labirinto: piso, blocos de aparelhos e os personagens com fala colados no caminho
 function mazeRow(g, lane, r) {
   const row = MAZE_MAP[r], alt = r % 2 === 0;
-  ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
+  gymFloor(g, alt);
   decorZone(g, lane, r);
   const free = ch => ch === '.' || ch === 'c';
   for (let c = 0; c < 9;) {
@@ -1254,13 +1313,13 @@ function mazeRow(g, lane, r) {
 function makeBulgaro(g, x, lane) { // agachamento búlgaro: pé de trás no banco, halteres nas mãos
   if (!lane) {                                                           // só o banco + halteres (aquecimento do 3D)
     box(g, 0.4, 0.14, 0.92, 0x1f1f24, x, 0.46, 0);
-    box(g, 0.42, 0.04, 0.94, 0xc0392b, x, 0.37, 0, false);
-    for (const z of [-0.32, 0.32]) { box(g, 0.08, 0.36, 0.08, 0x9aa0a8, x, 0.18, z); box(g, 0.56, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
+    box(g, 0.42, 0.04, 0.94, 0x1f2023, x, 0.37, 0, false);
+    for (const z of [-0.32, 0.32]) { box(g, 0.08, 0.36, 0.08, 0x3a3d42, x, 0.18, z); box(g, 0.56, 0.05, 0.08, 0x3a3d42, x, 0.025, z, false); }
     return;
   }
   box(g, 0.44, 0.12, 0.46, 0x1f1f24, x, 0.42, -0.24);                    // banco curto atrás
-  box(g, 0.46, 0.04, 0.48, 0xc0392b, x, 0.34, -0.24, false);
-  for (const z of [-0.4, -0.08]) { box(g, 0.08, 0.32, 0.08, 0x9aa0a8, x, 0.16, z); box(g, 0.5, 0.05, 0.08, 0x9aa0a8, x, 0.025, z, false); }
+  box(g, 0.46, 0.04, 0.48, 0x1f2023, x, 0.34, -0.24, false);
+  for (const z of [-0.4, -0.08]) { box(g, 0.08, 0.32, 0.08, 0x3a3d42, x, 0.16, z); box(g, 0.5, 0.05, 0.08, 0x3a3d42, x, 0.025, z, false); }
   const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = 0x1f2d4a, ph = Math.random() * 6;
   box(g, 0.14, 0.07, 0.2, 0xffffff, x + 0.1, 0.04, 0.3);                // tênis da frente no chão
   box(g, 0.1, 0.28, 0.1, S, x + 0.1, 0.2, 0.28);                          // canela da frente
@@ -1333,15 +1392,16 @@ function makeBalloon(g, lane, x, y) {
   return b;
 }
 function makeDbRack(g, x) { // rack de halteres (2 prateleiras)
-  for (const s of [-1, 1]) box(g, 0.06, 0.62, 0.5, 0x2a2d33, x + s * 0.42, 0.37, 0);
+  for (const s of [-1, 1]) box(g, 0.06, 0.62, 0.5, 0x1a1b1e, x + s * 0.42, 0.37, 0);
   for (const [y, z] of [[0.28, 0.1], [0.56, -0.1]]) {
-    box(g, 0.84, 0.04, 0.24, 0x9aa0a8, x, y, z);
+    box(g, 0.84, 0.04, 0.24, 0x3a3d42, x, y, z);
     for (let i = 0; i < 4; i++) {
       const dx = x - 0.3 + i * 0.2, c = PLATE_COLORS[ri(3)];
       box(g, 0.04, 0.04, 0.16, 0xc0c6ce, dx, y + 0.08, z, false);
       for (const dz of [-0.07, 0.07]) box(g, 0.14, 0.14, 0.05, c, dx, y + 0.08, z + dz);
     }
   }
+  if (Math.abs(x) >= 5 && Math.random() < .3) addPothos(g, x + (Math.random() < .5 ? -0.22 : 0.22), 0.68, -0.08);   // plantas só fora da área jogável
 }
 const HALO_GEO = new THREE.RingGeometry(0.24, 0.42, 28).rotateX(-Math.PI / 2);
 const haloMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: .5, depthWrite: false });
@@ -1443,12 +1503,12 @@ function createLane(r) {
 
   if (type === 'maze') { lane.type = 'grass'; lane.obs = new Map(); mazeRow(g, lane, r); if (r === MARK_R) makeCTMark(g); }
   else if (type === 'grass' && r >= END) { // praça do final (sem prédio)
-    ground(g, alt ? 0xd6d1c6 : 0xcfcac0, alt ? 0xb9b4aa : 0xb3aea4);
+    ground(g, alt ? 0xdcdddA : 0xd4d5d2, alt ? 0xc4c5c2 : 0xbebfbc);
     if (r === END) for (const x of [-6, -5, 5, 6]) makeTree(g, x, 'plates');
   }
   else if (type === 'gate') {                                      // fileira de aparelhos com uma única passagem
     lane.type = 'grass';
-    ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
+    gymFloor(g, alt);
     for (let x = -12; x <= 12; x++) if ((x < MINX || x > MAXX) && Math.random() < (Math.abs(x) <= 6 ? .6 : .35)) makeDecor(g, x, lane);
     const gx = gen.gates.get(r), st = STORY[r / GATE_EVERY - 1];
     const side = gx <= 1 ? 1 : -1, ox = gx + side;                  // objeto na casa ao lado da abertura
@@ -1481,8 +1541,8 @@ function createLane(r) {
     }
   }
   else if (type === 'grass') {
-    ground(g, alt ? 0x535b6a : 0x4b5260, alt ? 0x33373f : 0x2f333b);
-    box(g, 9, 0.01, 0.04, 0x3c424e, 0, 0.005, 0.5, false);
+    gymFloor(g, alt);
+    
     if (MAZE) decorZone(g, lane, r);
     else for (let x = -12; x <= 12; x++) {
       if (x >= MINX && x <= MAXX) continue;
@@ -1516,7 +1576,7 @@ function createLane(r) {
     const dir = bikes ? -1 : (Math.random() < .5 ? 1 : -1);          // bicicletas: direita → esquerda
     if (bikes) asphalt(g);
     else {
-      ground(g, 0xf28a1f, 0xc46d14);
+      ground(g, 0xc4925f, 0x1f2023);
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
     }
@@ -1574,7 +1634,7 @@ function createLane(r) {
     const bikes = gen.force !== undefined ? gen.force > .5 : Math.random() < .5;
     if (bikes) asphalt(g);                                       // asfalto da ciclovia
     else {
-      ground(g, 0xf28a1f, 0xc46d14);                            // pista laranja do pelotão a pé
+      ground(g, 0xc4925f, 0x1f2023);                            // pista laranja do pelotão a pé
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, 0.47, false);
       box(g, 69, 0.02, 0.06, 0xf4f0ea, 0, 0.01, -0.47, false);
     }
