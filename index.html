@@ -270,6 +270,7 @@
   #endTalk:after{bottom:-22px;left:calc(18% + 5px);border-width:23px 6px 0 15px;border-top-color:#fff}
   #endTxt b{color:#ffc61a;-webkit-text-stroke:1.5px #1f1a14;paint-order:stroke fill;
     text-shadow:1px 1px 0 #1f1a14,-1px 1px 0 #1f1a14,1px -1px 0 #1f1a14,-1px -1px 0 #1f1a14,0 2px 0 #1f1a14}
+  #endTxt b sup{font-size:.6em;vertical-align:.7em;line-height:0} /* ® sobrescrito, amarelo com contorno preto igual ao #correodobro */
   #endTap{position:absolute;left:0;right:0;bottom:calc(4cqh + env(safe-area-inset-bottom,0px));text-align:center;
     font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:clamp(15px,5cqw,22px);letter-spacing:1px;
     color:#fff;text-shadow:0 3px 0 #1f1a14,0 0 18px rgba(255,198,26,.55);opacity:0;transition:opacity .4s}
@@ -2097,7 +2098,7 @@ function updateFinale(dt) {
 }
 const endBurst = $('endBurst');
 const endingEl = $('ending'), endFlash = $('endFlash'), endTalk = $('endTalk'), endTxt = $('endTxt'), endTap = $('endTap');
-const END_TEXT = 'Isso é a nossa energia, #correodobro é o que construímos como comunidade, juntos, é a nossa filosofia!';
+const END_TEXT = 'Cada treino, cada conquista e cada pessoa que passa por aqui contribui para a construção da nossa história. É isso que nos torna #correodobro®!';
 // chão de lajotas em perspectiva (linhas fugindo pro centro), redesenhado no tamanho real do canvas
 const endFloorCv = $('endFloorCv');
 function drawEndFloor() {
@@ -2125,7 +2126,7 @@ function fitEndBee() {
   endingEl.style.removeProperty('--beeH'); endTalk.style.minHeight = '';
   const box = endingEl.getBoundingClientRect(); if (!box.height) return;
   const typed = endTxt.innerHTML;
-  endTxt.innerHTML = END_TEXT.replace(/#\S*/, m => `<b>${m}</b>`);
+  endTxt.innerHTML = END_TEXT.replace(/#\S*/, m => `<b>${m.replace('®', '<sup>®</sup>')}</b>`);
   const talkH = endTalk.offsetHeight; endTalk.style.minHeight = talkH + 'px';   // trava a altura: não pula enquanto digita
   endTxt.innerHTML = typed;
   const signBottom = $('ctSign').getBoundingClientRect().bottom - box.top + 4;  // + borda/sombra da placa
@@ -2155,7 +2156,7 @@ function updateEnding(dt) {
   if (n !== en.n) {
     if (n > en.n && END_TEXT[n - 1] !== ' ' && n % 2) tone(rnd(520, 700), .035, 'square', .018);
     en.n = n;
-    endTxt.innerHTML = END_TEXT.slice(0, n).replace(/#\S*/, m => `<b>${m}</b>`);
+    endTxt.innerHTML = END_TEXT.slice(0, n).replace(/#\S*/, m => `<b>${m.replace('®', '<sup>®</sup>')}</b>`);
   }
   if (n >= END_TEXT.length && !en.done) { en.done = true; en.doneT = en.t; }
   if (en.done && en.t - en.doneT > 1.2 && !endTap.classList.contains('show')) endTap.classList.add('show');
