@@ -2292,7 +2292,7 @@ const endBurst = $('endBurst');
 const endingEl = $('ending'), endFlash = $('endFlash'), endTalk = $('endTalk'), endTxt = $('endTxt'), endTap = $('endBtns');
 // links dos botões do final
 const CT_INSTAGRAM = 'https://www.instagram.com/ct_gabrielfernando/';
-const SHARE_TEXT = 'Joguei o #correodobro e cheguei até o CT! 🐝💪 Bora jogar também:';
+const SHARE_TEXT = 'Quem vive o #correodobro\u00AE\uFE0E vai se identificar! Completei o desafio da Beeatriz. Agora é tua vez!';
 endTap.addEventListener('click', e => {
   const b = e.target.closest('.eb'); if (!b || !endTap.classList.contains('show')) return;
   if (b.id === 'ebAgain') { leaveEnding(); setTimeout(() => { menuBlock = 0; startIntro(); }, 560); return; }   // volta pro menu e já começa de novo
