@@ -56,7 +56,7 @@
   /* fundo: degradê quente, favo de mel, raios girando, holofote e vinheta */
   /* fixed: o fundo do menu ocupa a tela toda, além da faixa 9:19,5 do jogo (sem bordas pretas nas laterais) */
   body.menu{background:#110e0a}
-  #menuBg{position:fixed;inset:-4vmax;overflow:hidden;transition:opacity .6s;
+  #menuBg{position:absolute;inset:0;overflow:hidden;transition:opacity .6s;
     background:radial-gradient(120% 70% at 50% 58%,#5a4629 0%,#2e2618 55%,#110e0a 100%)}
   #menuBg .hex{position:absolute;inset:0;opacity:.55;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 54 16v32L28 63 2 48V16zM28 63v34M2 48l-2 1M54 48l2 1' fill='none' stroke='%23ffc61a' stroke-opacity='.17' stroke-width='2'/%3E%3C/svg%3E");
