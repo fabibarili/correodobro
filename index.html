@@ -748,9 +748,23 @@ const SKINS = [0xf1c27d, 0xd9a066, 0xa86b3c, 0x7a4a26, 0xffdbac];
 let lastSkin = SKINS[0];
 const pickSkin = () => (lastSkin = SKINS[ri(SKINS.length)]);   // guarda a pele de quem foi criado por último
 const SHIRTS = [0x1c1c1e, 0xffffff, 0x6b6f75, 0xf5c518, 0x1c1c1e, 0xe9e9e6, 0x2c4a6e, 0x222222];
+// ---------- mulheres: parte das pessoas tem cabelo comprido com rabo de cavalo (e às vezes top colorido) ----------
+const HAIRS = [0x3b2a1a, 0x111111, 0xc9a227];
+const WOMAN_CHANCE = 0.45;
+const FEM_TOPS = [0xe85d9a, 0xb48be8, 0x2fb8a6, 0xff8a65, 0x1c1c1e, 0xffffff];
+const TIES = [0xe85d9a, 0xffc61a, 0xffffff, 0x2fb8a6];
+const isWoman = () => Math.random() < WOMAN_CHANCE;
+const pickTop = w => (w && Math.random() < 0.6 ? FEM_TOPS[ri(FEM_TOPS.length)] : SHIRTS[ri(SHIRTS.length)]);
+function femHair(p, H, x, top, z, bx, bz) { // cabelo comprido atrás da cabeça + rabo de cavalo; (bx, bz) aponta pra nuca
+  const ax = bx ? 0.06 : 0.27, az = bz ? 0.06 : 0.27;
+  box(p, ax, 0.3, az, H, x + bx * 0.14, top - 0.16, z + bz * 0.14);           // cabelo caindo atrás
+  box(p, bx ? 0.1 : 0.11, 0.26, bz ? 0.1 : 0.11, H, x + bx * 0.2, top - 0.2, z + bz * 0.2);   // rabo de cavalo
+  box(p, bx ? 0.05 : 0.13, 0.04, bz ? 0.05 : 0.13, TIES[ri(TIES.length)], x + bx * 0.18, top - 0.06, z + bz * 0.18, false);   // elástico
+  for (const s of [-1, 1]) box(p, bx ? 0.16 : 0.05, 0.24, bz ? 0.16 : 0.05, H, x + bx * 0.05 + bz * s * 0.14, top - 0.13, z + bz * 0.05 + bx * s * 0.14);   // mechas dos lados do rosto
+}
 function makeRunner(limbs, ph) {
   const p = new THREE.Group(); p.userData.flat = true;
-  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const W = isWoman(), S = pickSkin(), T = pickTop(W), P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)], H = HAIRS[ri(3)];
   for (const s of [-1, 1]) {
     const leg = new THREE.Group(); leg.position.set(0, 0.46, s * 0.09); p.add(leg);
     box(leg, 0.13, 0.2, 0.13, P, 0, -0.08, 0);
@@ -763,7 +777,8 @@ function makeRunner(limbs, ph) {
   }
   box(p, 0.24, 0.34, 0.32, T, 0, 0.64, 0);
   box(p, 0.24, 0.24, 0.24, S, 0.02, 0.93, 0);
-  box(p, 0.26, 0.08, 0.26, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], 0, 1.07, 0);
+  box(p, 0.26, 0.08, 0.26, H, 0, 1.07, 0);
+  if (W) femHair(p, H, 0, 1.07, 0, -1, 0);
   box(p, 0.03, 0.05, 0.05, 0x111111, 0.14, 0.95, 0.06, false);
   box(p, 0.03, 0.05, 0.05, 0x111111, 0.14, 0.95, -0.06, false);
   return p;
@@ -773,7 +788,7 @@ const HERO_SCALE = 1.25;   // abelha um pouco maior dentro da fase
 const BIKE_COLORS = [0x1c1d20, 0xf5c518, 0xd8d8d4, 0x1c1d20, 0x6b6f75, 0xf5c518];
 function makeCyclist(limbs, wheels, ph) {
   const p = new THREE.Group(); p.userData.flat = true;
-  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], F = BIKE_COLORS[ri(BIKE_COLORS.length)];
+  const W = isWoman(), S = pickSkin(), T = pickTop(W), F = BIKE_COLORS[ri(BIKE_COLORS.length)];
   for (const wx of [-0.36, 0.36]) {
     const w = new THREE.Group(); w.position.set(wx, 0.23, 0); p.add(w);
     box(w, 0.44, 0.26, 0.05, 0x1a1a1a, 0, 0, 0);
@@ -791,6 +806,7 @@ function makeCyclist(limbs, wheels, ph) {
   const torso = box(p, 0.34, 0.16, 0.22, T, 0.02, 0.68, 0); torso.rotation.z = -0.55;
   box(p, 0.2, 0.2, 0.2, S, 0.22, 0.83, 0);
   box(p, 0.26, 0.09, 0.24, F, 0.2, 0.96, 0);                          // capacete
+  if (W) { const H = HAIRS[ri(3)]; box(p, 0.06, 0.12, 0.2, H, 0.07, 0.86, 0); box(p, 0.16, 0.08, 0.08, H, -0.01, 0.84, 0); }   // rabo de cavalo saindo do capacete
   box(p, 0.03, 0.05, 0.12, 0x111111, 0.33, 0.85, 0, false);           // óculos
   for (const s of [-1, 1]) {
     const arm = box(p, 0.24, 0.06, 0.06, S, 0.22, 0.64, s * 0.12); arm.rotation.z = -0.5;
@@ -908,14 +924,16 @@ function makeRolledMats(g, x) { // colchonetes enrolados
 // ---------- gente treinando no cenário (fora da área jogável) ----------
 const anim = (lane, m, k, base, amp, sp, ph) => (lane.anim || (lane.anim = [])).push({ m, k, base, amp, sp, ph });
 function personBody(g, S, T) { // pernas, tronco e cabeça de alguém virado pra câmera (+z)
-  const P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)], W = isWoman(), H = HAIRS[ri(3)];
+  if (W && Math.random() < 0.6) T = FEM_TOPS[ri(FEM_TOPS.length)];
   for (const s of [-1, 1]) {
     box(g, 0.13, 0.42, 0.13, P, s * 0.1, 0.28, 0);
     box(g, 0.14, 0.07, 0.18, 0xffffff, s * 0.1, 0.1, 0.03);
   }
   box(g, 0.34, 0.36, 0.22, T, 0, 0.67, 0);
   box(g, 0.24, 0.24, 0.24, S, 0, 0.97, 0);
-  box(g, 0.26, 0.08, 0.26, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], 0, 1.11, -0.01);
+  box(g, 0.26, 0.08, 0.26, H, 0, 1.11, -0.01);
+  if (W) femHair(g, H, 0, 1.11, -0.01, 0, -1);
   box(g, 0.04, 0.05, 0.02, 0x111111, -0.06, 0.98, 0.125, false);
   box(g, 0.04, 0.05, 0.02, 0x111111, 0.06, 0.98, 0.125, false);
 }
@@ -1076,10 +1094,11 @@ function makeLegPress(g, x, lane) { // leg press 45°, com alguém empurrando a 
   for (const s of [-1, 1]) { box(sl, 0.1, 0.4, 0.4, 0x2a2a2a, s * 0.4, 0.12, 0.06); box(sl, 0.06, 0.06, 0.12, 0xc0c6ce, s * 0.47, 0.12, 0.06, false); }
   box(g, 0.2, 0.06, 0.06, 0xffc61a, x, 0.12, 0.47, false);                // detalhe amarelo
   if (!lane) return;
-  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], ph = Math.random() * 6;
+  const W = isWoman(), S = pickSkin(), T = pickTop(W), ph = Math.random() * 6, H = HAIRS[ri(3)];
   const torso = box(g, 0.32, 0.36, 0.2, T, x, 0.56, 0.38); torso.rotation.x = 0.35;          // sentado, meio deitado
   box(g, 0.22, 0.22, 0.22, S, x, 0.84, 0.48);                                                 // cabeça
-  box(g, 0.24, 0.07, 0.24, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], x, 0.97, 0.49);
+  box(g, 0.24, 0.07, 0.24, H, x, 0.97, 0.49);
+  if (W) femHair(g, H, x, 0.97, 0.49, 0, 1);
   for (const s of [-1, 1]) box(g, 0.08, 0.26, 0.08, S, x + s * 0.21, 0.46, 0.34);             // braços nas pegadas
   const legs = new THREE.Group(); legs.position.set(x, 0.36, 0.22); g.add(legs);              // pernas giram no quadril
   for (const s of [-1, 1]) {
@@ -1118,14 +1137,15 @@ function makeWaterCooler(g, x, lane, withPerson) { // bebedouro: galão azul, to
 }
 function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
   const p = new THREE.Group(); p.position.set(x, 0.04, 0); p.userData.flat = true; g.add(p);
-  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
-  const H = [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], ph = Math.random() * 6;
+  const W = isWoman(), S = pickSkin(), T = pickTop(W), P = [0x1f2d4a, 0x222222, 0x555b66][ri(3)];
+  const H = HAIRS[ri(3)], ph = Math.random() * 6;
   if (k === 0) {                                     // sentado, alcançando a ponta dos pés
     for (const s of [-1, 1]) { box(p, 0.13, 0.12, 0.5, P, s * 0.09, 0.07, 0.12); box(p, 0.12, 0.14, 0.07, 0xffffff, s * 0.09, 0.1, 0.4); }
     const up = new THREE.Group(); up.position.set(0, 0.12, -0.12); p.add(up);
     box(up, 0.32, 0.34, 0.2, T, 0, 0.18, 0);
     box(up, 0.22, 0.22, 0.22, S, 0, 0.46, 0.02);
     box(up, 0.24, 0.07, 0.24, H, 0, 0.58, 0.01);
+    if (W) femHair(up, H, 0, 0.58, 0.01, 0, -1);
     for (const s of [-1, 1]) box(up, 0.08, 0.08, 0.32, S, s * 0.2, 0.26, 0.18);
     anim(lane, up, 'x', 0.55, 0.3, 1.6, ph);
   } else if (k === 1) {                              // em pé, braço por cima da cabeça, inclinando pro lado
@@ -1134,6 +1154,7 @@ function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
     box(up, 0.34, 0.36, 0.22, T, 0, 0.2, 0);
     box(up, 0.24, 0.24, 0.24, S, 0, 0.5, 0);
     box(up, 0.26, 0.08, 0.26, H, 0, 0.64, -0.01);
+    if (W) femHair(up, H, 0, 0.64, -0.01, 0, -1);
     box(up, 0.08, 0.42, 0.08, S, 0.16, 0.62, 0);                                   // braço esticado pra cima
     box(up, 0.08, 0.3, 0.08, S, -0.22, 0.14, 0);
     anim(lane, up, 'z', 0, 0.35, 1.3, ph);
@@ -1143,6 +1164,7 @@ function makeStretcher(g, x, lane, k) { // gente alongando em cima do colchonete
     box(up, 0.32, 0.34, 0.2, T, 0, 0.2, 0);
     box(up, 0.22, 0.22, 0.22, S, 0, 0.48, 0.02);
     box(up, 0.24, 0.07, 0.24, H, 0, 0.6, 0.01);
+    if (W) femHair(up, H, 0, 0.6, 0.01, 0, -1);
     for (const s of [-1, 1]) {
       const leg = new THREE.Group(); leg.position.set(s * 0.1, 0.07, 0); p.add(leg);
       box(leg, 0.26, 0.1, 0.12, P, s * 0.12, 0.02, 0.1);
@@ -1417,7 +1439,7 @@ function makeBulgaro(g, x, lane) { // agachamento búlgaro: pé de trás no banc
   box(g, 0.44, 0.12, 0.46, 0x6b6f75, x, 0.42, -0.24);                    // banco curto atrás
   box(g, 0.46, 0.04, 0.48, 0x1f2023, x, 0.34, -0.24, false);
   for (const z of [-0.4, -0.08]) { box(g, 0.08, 0.32, 0.08, 0xaeb3ba, x, 0.16, z); box(g, 0.5, 0.05, 0.08, 0xaeb3ba, x, 0.025, z, false); }
-  const S = pickSkin(), T = SHIRTS[ri(SHIRTS.length)], P = 0x1f2d4a, ph = Math.random() * 6;
+  const W = isWoman(), S = pickSkin(), T = pickTop(W), P = 0x1f2d4a, ph = Math.random() * 6, H = HAIRS[ri(3)];
   box(g, 0.14, 0.07, 0.2, 0xffffff, x + 0.1, 0.04, 0.3);                // tênis da frente no chão
   box(g, 0.1, 0.28, 0.1, S, x + 0.1, 0.2, 0.28);                          // canela da frente
   const rear = box(g, 0.1, 0.1, 0.34, P, x - 0.1, 0.42, -0.04); rear.rotation.x = 0.5;   // perna de trás descendo do banco
@@ -1427,7 +1449,8 @@ function makeBulgaro(g, x, lane) { // agachamento búlgaro: pé de trás no banc
   box(up, 0.3, 0.14, 0.2, P, 0, 0.5, -0.04);                              // quadril
   box(up, 0.32, 0.34, 0.2, T, 0, 0.74, -0.04);
   box(up, 0.24, 0.24, 0.24, S, 0, 1.03, -0.03);
-  box(up, 0.26, 0.08, 0.26, [0x3b2a1a, 0x111111, 0xc9a227][ri(3)], 0, 1.17, -0.04);
+  box(up, 0.26, 0.08, 0.26, H, 0, 1.17, -0.04);
+  if (W) femHair(up, H, 0, 1.17, -0.04, 0, -1);
   box(up, 0.04, 0.05, 0.02, 0x111111, -0.06, 1.04, 0.095, false);
   box(up, 0.04, 0.05, 0.02, 0x111111, 0.06, 1.04, 0.095, false);
   for (const s of [-1, 1]) {
