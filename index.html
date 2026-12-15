@@ -438,7 +438,8 @@ const IS_MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad
 const TIERS = [{ dpr: 2, sh: 2048 }, { dpr: 2, sh: 1024 }, { dpr: 1.75, sh: 1024 }, { dpr: 1.5, sh: 1024 }, { dpr: 1.25, sh: 1024 }, { dpr: 1.25, sh: 512 }, { dpr: 1, sh: 512 },
   { dpr: 0.85, sh: 512 }, { dpr: 0.7, sh: 512 }];   // últimos degraus: só pra aparelho muito estrangulado nunca travar
 const LOW_HZ_TIER = 3;   // tela a 30 Hz (modo economia de energia do iPhone): começa daqui, com folga pra CPU/GPU reduzidas
-let tier = IS_MOBILE ? 1 : 0;
+const TIER0 = IS_MOBILE ? 1 : 0;   // melhor degrau que o aparelho tenta (e pra onde pode voltar)
+let tier = TIER0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].dpr));
 const app = document.getElementById('app');
 app.appendChild(renderer.domElement);
@@ -2969,24 +2970,57 @@ function applyTier() {
 // FPS adaptativo: descobre o ritmo real da tela (120/60 Hz, ou 30 Hz no modo economia do iPhone — o Safari
 // trava o requestAnimationFrame em 30 e nenhum site consegue mudar isso) e conta frames que ATRASAM em relação
 // a esse ritmo. Engasgo (não a média) é o que o jogador sente: se atrasar mais de ~1 em 15, desce um degrau.
-const perf = { iv: [], skip: 60 };
+// Funciona nos dois sentidos: depois de ~9 s lisos tenta subir de novo (um engasgo passageiro — notificação,
+// troca de app, aparelho esquentando — não condena o resto da sessão). Degrau que falhou 2x não é tentado de novo.
+// Tela de 90–144 Hz: o 1º alívio é desenhar no máximo ~60 quadros/s (o celular já começa assim): metade do
+// trabalho da GPU sem perder nitidez, e o aparelho esquenta menos (calor é o que derruba o FPS no meio do jogo).
+const perf = { iv: [], skip: 60, good: 0, fails: TIERS.map(() => 0), cap: IS_MOBILE, hz: [], fast: false };
+const PERF_STATES = new Set(['ready', 'play', 'dead', 'win']);    // tudo que desenha a cena 3D (o final pesa mais)
 function watchPerf(raw) {
-  if (state !== 'play' || document.hidden) return;
+  if (!PERF_STATES.has(state) || document.hidden) return;
   if (perf.skip > 0) { perf.skip--; return; }
+  if (raw > 0.5) return;                                                        // voltou de outro app/aba: não é falta de fôlego
   perf.iv.push(raw);
   if (perf.iv.length < 45) return;
   const s = perf.iv.slice().sort((a, b) => a - b), med = s[s.length >> 1];
   const slot = [1 / 120, 1 / 60, 1 / 30].find(v => med < v * 1.3) || 1 / 20;     // intervalo "normal" da tela
   const late = perf.iv.filter(v => v > slot * 1.6).length;                       // frames que perderam a vez
   perf.iv.length = 0;
-  let want = tier;
-  if (slot >= 1 / 30 && want < LOW_HZ_TIER) want = LOW_HZ_TIER;                 // 30 Hz: alivia já, sem esperar engasgar
-  if ((late > 3 || slot > 1 / 30) && want < TIERS.length - 1) want++;
+  const floor = slot >= 1 / 30 ? Math.max(TIER0, LOW_HZ_TIER) : TIER0;           // 30 Hz: alivia já, sem esperar engasgar
+  let want = Math.max(tier, floor);
+  if (late > 3 || slot > 1 / 30) {                                               // engasgando
+    perf.good = 0;
+    if (perf.fast && !perf.cap) { perf.cap = true; perf.skip = 30; return; }      // tela rápida: primeiro trava em ~60
+    if (want < TIERS.length - 1) { perf.fails[tier]++; want++; }
+  } else if (late > 1) perf.good = 0;
+  else if (++perf.good >= 12 && tier > floor && perf.fails[tier - 1] < 2) { want = tier - 1; perf.good = 0; }   // folga: sobe
   if (want !== tier) { tier = Math.min(want, TIERS.length - 1); applyTier(); perf.skip = 30; }
 }
+// ?fps na URL: mostra FPS, pior frame, degrau de qualidade e resolução (pra conferir no celular)
+const fpsEl = new URLSearchParams(location.search).has('fps') ? document.createElement('div') : null;
+if (fpsEl) {
+  fpsEl.style.cssText = 'position:fixed;right:6px;top:6px;z-index:99;padding:3px 7px;border-radius:6px;background:rgba(0,0,0,.65);' +
+    'color:#8f8;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';
+  document.body.appendChild(fpsEl);
+}
+const fpsM = { n: 0, t: 0, worst: 0 };
+function fpsMeter(now, raw) {
+  fpsM.n++; fpsM.worst = Math.max(fpsM.worst, raw);
+  if (now - fpsM.t < 500) return;
+  const f = Math.round(fpsM.n * 1000 / (now - fpsM.t));
+  fpsEl.textContent = `${f} fps · pior ${Math.round(fpsM.worst * 1000)} ms\nqualidade ${TIERS.length - 1 - tier}/${TIERS.length - 1} · ` +
+    `${renderer.getPixelRatio().toFixed(2)}x${perf.cap && perf.fast ? ' · trava 60' : ''}`;
+  fpsEl.style.color = f >= 55 || (f >= 28 && !perf.fast && fpsM.worst < 0.05) ? '#8f8' : f >= 40 ? '#fd5' : '#f77';
+  fpsM.n = 0; fpsM.t = now; fpsM.worst = 0;
+}
+let lastRaf = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
+  const iv = now - lastRaf; lastRaf = now;                          // ritmo da tela (conta até os vsyncs pulados)
+  if (iv > 0 && iv < 100) { perf.hz.push(iv); if (perf.hz.length >= 60) { perf.hz.sort((a, b) => a - b); perf.fast = perf.hz[30] < 9.5; perf.hz.length = 0; } }
+  if (perf.cap && perf.fast && now - last < 1000 / 60 - 3) return;   // trava em ~60: pula esse vsync (o tempo acumula no próximo)
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(0.07, raw)); last = now;   // até 1 frame perdido a 30 Hz sem câmera lenta
+  if (fpsEl) fpsMeter(now, raw);
   if (inMenu()) {
     if (intro) { updateIntro(dt); if (inMenu()) renderer.render(menuScene, menuCam); }
     if (inMenu()) return;
@@ -2996,7 +3030,26 @@ function loop(now) {
   renderer.render(scene, camera);
   watchPerf(raw);
 }
-document.addEventListener('visibilitychange', () => { last = performance.now(); perf.iv.length = 0; perf.skip = 30; });
+document.addEventListener('visibilitychange', () => { last = lastRaf = performance.now(); perf.iv.length = 0; perf.hz.length = 0; perf.skip = 30; });
+
+// ---------- cenário montado antes da hora ----------
+// montar uma fileira (centenas de blocos mesclados) custa alguns ms; no celular, no meio da partida, vira engasgo.
+// O labirinto tem tamanho fixo: monta tudo no loading e, depois de "jogar de novo", aos pouquinhos no menu.
+// Durante a partida só usa folga de verdade (requestIdleCallback com tempo sobrando); se não houver,
+// o ensureRows do update continua garantindo a fileira na hora (1 por frame), como antes.
+const rowsLimit = () => MAZE ? END + 12 : Math.min(player.r + 34, END + 12);
+const onIdle = window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 400 }) : cb => setTimeout(cb, 120);
+function prefetchRows(dl) {
+  const calm = state === 'menu' && !intro;                          // menu parado: o fundo anima por CSS, dá pra gastar
+  let n = 0;
+  while (gen && gen.next <= rowsLimit()) {
+    const ok = calm ? n < 1 : !!(dl && dl.timeRemaining && !dl.didTimeout && dl.timeRemaining() > 8);
+    if (!ok) break;
+    createLane(gen.next++); n++;
+  }
+  if (gen && gen.next <= rowsLimit()) onIdle(prefetchRows);
+  else setTimeout(() => onIdle(prefetchRows), 500);                 // nada a fazer agora: confere de novo daqui a pouco
+}
 
 // ---------- loading: espera arte/fonte e "aquece" todos os modelos e shaders antes do menu ----------
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -3031,13 +3084,14 @@ async function boot() {
   const font = document.fonts ? document.fonts.load('40px "DropShadeMelt"').catch(() => {}) : 0;
   await nextFrame();
   ftuePending = FTUE_ON && !ftueDone; reset();                                   // fase já montada pro 1º COMEÇAR
+  while (gen.next <= rowsLimit()) createLane(gen.next++);                        // labirinto inteiro: nada é montado no meio da partida
   LOAD.set(0.62, 'Aquecendo a abelha…');
   await nextFrame();
   warmup();
   LOAD.set(0.85, 'Carregando a arte…');
   await within(Promise.all([...imgs, font]), 8000);
   await nextFrame();
-  LOAD.finish(() => { last = performance.now(); });
+  LOAD.finish(() => { last = performance.now(); onIdle(prefetchRows); });
 }
 requestAnimationFrame(loop);
 boot();
