@@ -1390,7 +1390,9 @@ function mazeRow(g, lane, r) {
     }
     let c1 = c; while (c1 + 1 < 9 && !free(row[c1 + 1]) && !SPECIAL[row[c1 + 1]] && (row[c1 + 1] === ch)) c1++;
     for (let k = c; k <= c1; k++) lane.trees.set(k - 4, 'block');
-    wallRun(g, lane, r, c, c1, ch);
+    const wg = new THREE.Group(); g.add(wg);                            // bloco no próprio grupo: dá pra tirar depois
+    wallRun(wg, lane, r, c, c1, ch);
+    if (c1 === c) gen.blocks.set(`${r},${c - 4}`, { lane, g: wg });
     c = c1 + 1;
   }
   if (r === ALONG_R) {                                                 // chegou no alongamento do meio: "Já pode alongar?"
@@ -2010,7 +2012,7 @@ function reset(keep) {
   if (!(keep && worldFresh)) {
     for (const l of rows.values()) disposeTree(l.g);
     world.clear(); rows = new Map(); ct = null;
-    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10, gates: planGates(), trig: new Map(), storyCells: new Map() };
+    gen = { pair: null, type: 'grass', run: 0, prev: 'grass', riverDir: 0, lastLily: false, next: -10, gates: planGates(), trig: new Map(), storyCells: new Map(), blocks: new Map() };
   }
   Object.assign(player, { x: 0, z: 0, y: 0, r: 0, onLog: null, offset: 0 });
   hop = null; queue = null; score = 0; camF = 4; camX = 0; started = false;
@@ -2096,6 +2098,17 @@ function hitGabriel(lane) {
   say('Não é contigo hoje, né, Gabriel?'); stun();
   vanishing.push({ g: wk.m, t: 0 });
   for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? 0xffffff : 0xffe14d, wk.x, -lane.r);
+  tone(900, .15, 'triangle', .04, 1500);
+}
+function clearBlock(r, x) { // tira um bloco de aparelho do labirinto (encolhe e some, a casa fica livre)
+  const b = gen.blocks && gen.blocks.get(`${r},${x}`);
+  if (!b) return;
+  gen.blocks.delete(`${r},${x}`);
+  if (b.lane.r === r) b.lane.trees.delete(x);
+  if (!b.g.parent) return;
+  const pv = new THREE.Group(); pv.position.x = x; b.g.parent.add(pv); b.g.position.x = -x; pv.add(b.g);   // encolhe no lugar
+  vanishing.push({ g: pv, t: 0 });
+  for (let i = 0; i < 10; i++) spawnParticle(i % 2 ? 0xffffff : 0xffe14d, x, -r);
   tone(900, .15, 'triangle', .04, 1500);
 }
 function removeObstacle(lane, cx) {
@@ -2352,7 +2365,7 @@ function startGive(who, skin, ox, r) {
   arm.castShadow = hand.castShadow = true; hand.scale.setScalar(0.12);
   arm.visible = hand.visible = pack.visible = false;
   scene.add(arm, hand, pack);
-  giveRig = { arm, hand, pack, sh, meet, h: sh.clone(), grabbed: false, faced: false, counted: false, spark: 0 };
+  giveRig = { who, ox, r, arm, hand, pack, sh, meet, h: sh.clone(), grabbed: false, faced: false, counted: false, spark: 0 };
 }
 function clearGive() {
   if (!giveRig) return;
@@ -2363,6 +2376,7 @@ function countPack() {
   if (!giveRig || giveRig.counted) return;
   giveRig.counted = true; packs = Math.min(PACK_TOTAL, packs + 1);
   const n = packs;
+  if (n === 1) clearBlock(giveRig.r - 1, Math.round(giveRig.ox));   // 1ª fava de mel: some o aparelho (escada) na frente de quem falou
   packHud.classList.remove('off');   // 1º pacotinho: a HUD entra enquanto ele voa até ela
   bubblePos.set(player.x, 2.1, player.z).project(camera);
   const sx = (bubblePos.x + 1) / 2 * VW, sy = (1 - bubblePos.y) / 2 * VH;
