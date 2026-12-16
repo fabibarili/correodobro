@@ -2392,7 +2392,7 @@ function ownMat(color, opacity, side) {
 let ct = null;
 const LOU_TXT = 'E aí, Beea? Já entendeu o que é ser <b>#correodobro<sup>®</sup></b>?';
 function makeLouisi(g, lane) { // personagem Louisi (voxel original): mulher de cabelo comprido, top preto/amarelo, de frente pra abelha
-  const lou = new THREE.Group(); lou.position.set(CT_X, 0, -0.32); lou.scale.setScalar(1.15); g.add(lou);   // um pouco pra trás e maior: a abelha na frente não tapa
+  const lou = new THREE.Group(); lou.position.set(CT_X, 0, -0.32); lou.scale.setScalar(0.78); g.add(lou);   // um pouco pra trás (a abelha na frente não tapa) · escala: mesma altura dos outros NPCs (~1,18)
   lane.trees.set(CT_X, 'louisi');                                     // ocupa a casa: a abelha para do lado/na frente dela
   const S = 0xe0ac7a, T = 0x1c1c1e, Y = 0xffc61a, P = 0x2a2a2e, H = 0x3b2a1a, K = 0x1a1a1a;
   const arms = [];
@@ -2420,7 +2420,7 @@ function makeLouisi(g, lane) { // personagem Louisi (voxel original): mulher de 
   box(lou, 0.05, 0.07, 0.02, K, 0.08, 1.27, 0.165, false);
   box(lou, 0.12, 0.03, 0.02, 0xc2185b, 0, 1.15, 0.165, false);         // sorriso
   for (const s of [-1, 1]) box(lou, 0.05, 0.03, 0.02, 0xf08aa0, s * 0.13, 1.19, 0.162, false);   // bochechas
-  const balloon = makeBalloon(g, lane, CT_X + 0.2, 2.1); balloon.position.z = -0.32;   // sinal de fala, como nos outros personagens
+  const balloon = makeBalloon(g, lane, CT_X + 0.2, 1.6); balloon.position.z = -0.32;   // sinal de fala, como nos outros personagens
   ct = Object.assign(ct || {}, { lou, arms, balloon, mt: 0, wave: 0 });
 }
 function openCT() { // a abelha está chegando: Louisi começa a acenar
@@ -2452,7 +2452,7 @@ function updateCT(dt) {
   arms[1].rotation.z = -w * (2.5 + sw * 0.35);                         // braço direito: tchau
   arms[0].rotation.z = 0.08 + Math.sin(t * 2.2) * 0.03;
   if (lbubble.classList.contains('show')) {                          // balão em cima da cabeça dela
-    bubblePos.set(CT_X, 1.95 + lou.position.y, -LOU_R - 0.32).project(camera);
+    bubblePos.set(CT_X, 1.4, -LOU_R - 0.32).project(camera);
     const bw = lbubble.offsetWidth, bh = lbubble.offsetHeight;
     lbubble.style.left = Math.max(bw / 2 + 6, Math.min(VW - bw / 2 - 6, (bubblePos.x + 1) / 2 * VW)).toFixed(1) + 'px';
     lbubble.style.top = Math.max(bh + 8, (1 - bubblePos.y) / 2 * VH).toFixed(1) + 'px';
