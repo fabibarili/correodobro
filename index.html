@@ -207,9 +207,6 @@
   @keyframes pop{0%{transform:translate(-50%,0) scale(.4);opacity:0}20%{transform:translate(-50%,-18px) scale(1.25);opacity:1}
     70%{opacity:1}100%{transform:translate(-50%,-60px) scale(1);opacity:0}}
   /* balão da Louisi (fim da fase): acima da cabeça dela, borda amarela */
-  /* atalho de teste: dois toques no canto superior direito levam a abelha até a Louisi */
-  #skipEnd{position:absolute;right:0;top:0;width:72px;height:72px;z-index:4;-webkit-tap-highlight-color:transparent}
-  body.menu #skipEnd{display:none}
   #lbubble{position:absolute;left:0;top:0;pointer-events:none;background:#fff;color:#1f1a14;z-index:3;
     font-family:Arial,sans-serif;font-weight:800;font-size:15px;line-height:1.25;padding:8px 12px;border-radius:14px;
     border:3px solid #ffc61a;width:max-content;max-width:min(230px,70vw);text-align:center;box-shadow:3px 3px 0 rgba(0,0,0,.25);
@@ -368,7 +365,6 @@
 <div id="packHud" class="hud off"><span class="pkWrap"><i class="pkGlow"></i><i class="pk"></i></span><span id="packNum">0/6</span></div>
 <div id="gbubble">Tô triste, ninguém quer treinar comigo!</div>
 <div id="lbubble"></div>
-<div id="skipEnd" aria-hidden="true"></div>
 <div id="ftue"><div id="ftueStage"><span id="ftueTrail"></span><span id="ftueRing"></span><span id="ftueHand">👆</span></div>
   <div id="ftueTxt"><b></b></div></div>
 <div id="menu">
@@ -1886,21 +1882,6 @@ let kbHits = 0, halterHits = 0, noHit = 0, bubbleT = 0, bump = null, overlayAt =
 let save = { x: 0, r: 0 }, blinkT = 0;   // save point: último gramado onde a abelha pousou
 const $ = id => document.getElementById(id);
 const msg = $('msg'), bubble = $('bubble'), gbubble = $('gbubble'), lbubble = $('lbubble');
-// atalho de teste: dois toques rápidos no canto superior direito → 6 pacotinhos e a abelha do lado da Louisi (um toque pra chegar)
-let skipTap = 0;
-$('skipEnd').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  const now = performance.now();
-  if (now - skipTap > 400) { skipTap = now; return; }
-  skipTap = 0;
-  if (state !== 'play' && state !== 'ready') return;
-  if (ftue) ftueEnd(); ftueDone = true; ftuePending = false;
-  hop = null; queue = null; story = null; drop = null; state = 'play'; started = true; msg.classList.add('hide');
-  packs = packsShown = PACK_TOTAL; packHud.classList.remove('off'); hud();
-  const lou = !!(ct && ct.lou), r = lou ? LOU_R - 1 : MARK_R - 1, x = lou ? CT_X - 1 : CT_X;
-  Object.assign(player, { x, r, z: -r, y: 0, onLog: null, offset: 0 }); save = { x, r };
-  face(0, 1); tone(988, .08, 'triangle', .04); setTimeout(() => tone(1319, .1, 'triangle', .04), 80);
-});
 const MEET = { lou: 1.5, go: 3.5 };   // fim: fala da Louisi · começa a transição (2 s depois da fala dela)
 let louTalk = null;   // conversa com a Louisi antes do final
 const packHud = $('packHud'), packNum = $('packNum'), goldFlash = $('goldFlash');
@@ -2704,13 +2685,13 @@ function input(dx, dr) {
 }
 let ts = null;
 addEventListener('touchstart', e => {
-  if (inMenu() || e.target.closest('#endBtns, #skipEnd')) return;
+  if (inMenu() || e.target.closest('#endBtns')) return;
   e.preventDefault(); audio();
   const t = e.changedTouches[0]; ts = { x: t.clientX, y: t.clientY }; press();
 }, { passive: false });
 addEventListener('touchmove', e => { if (!inMenu()) e.preventDefault(); }, { passive: false });
 addEventListener('touchend', e => {
-  if (inMenu() || e.target.closest('#endBtns, #skipEnd')) { ts = null; return; }
+  if (inMenu() || e.target.closest('#endBtns')) { ts = null; return; }
   e.preventDefault(); if (!ts) return;
   const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y; ts = null;
   if (Math.hypot(dx, dy) < 25) input();
@@ -2718,7 +2699,7 @@ addEventListener('touchend', e => {
   else input(0, dy < 0 ? 1 : -1);
 }, { passive: false });
 let ms = null;
-addEventListener('mousedown', e => { if (inMenu() || e.target.closest('#skipEnd')) return; audio(); ms = { x: e.clientX, y: e.clientY }; press(); });
+addEventListener('mousedown', e => { if (inMenu()) return; audio(); ms = { x: e.clientX, y: e.clientY }; press(); });
 addEventListener('mouseup', e => {
   if (!ms) return; const dx = e.clientX - ms.x, dy = e.clientY - ms.y; ms = null;
   if (Math.hypot(dx, dy) < 25) input();                             // clique: pula pra frente
