@@ -580,6 +580,51 @@ function bakeTree(root) {
   }
   return root;
 }
+// cenário parado da fileira: cada aparelho é montado no próprio grupo e o bakeTree só junta peças do MESMO
+// grupo, então cada aparelho virava 1+ draw call (na cena e no mapa de sombra). Aqui as peças que nunca se
+// mexem descem pro grupo da fileira, na mesma posição exata, e entram numa mescla só.
+// Como saber o que se mexe: tudo que o jogo anima, esconde ou tira (gente, rodas, shakes, balões, blocos do
+// labirinto, trem...) fica guardado em algum lugar — na fileira, no gen, no ct ou no userData de um objeto.
+// Qualquer coisa referenciada fica intacta, com tudo que está dentro dela.
+function collectRefs(v, out, seen, depth = 0) {
+  if (!v || typeof v !== 'object' || seen.has(v) || depth > 8) return;
+  seen.add(v);
+  if (v.isObject3D) { out.add(v); return; }
+  if (v.isMaterial || v.isBufferGeometry || v.isTexture || v.isColor || ArrayBuffer.isView(v)) return;
+  const vals = v instanceof Map ? [...v.keys(), ...v.values()] : (v instanceof Set || Array.isArray(v)) ? v : Object.values(v);
+  for (const x of vals) collectRefs(x, out, seen, depth + 1);
+}
+const _fsInv = new THREE.Matrix4(), _fsM = new THREE.Matrix4(), _fsC = new THREE.Matrix4();
+const _fsP = new THREE.Vector3(), _fsQ = new THREE.Quaternion(), _fsS = new THREE.Vector3();
+function flattenStatic(g, lane) {
+  const refs = new Set(), seen = new Set();
+  collectRefs(lane, refs, seen); collectRefs(gen, refs, seen); collectRefs(ct, refs, seen);
+  g.traverse(o => collectRefs(o.userData, refs, seen));
+  refs.delete(g);
+  g.updateMatrixWorld(true);
+  _fsInv.copy(g.matrixWorld).invert();
+  const move = [], groups = [];
+  (function walk(o) {
+    for (const ch of o.children) {
+      if (refs.has(ch) || !ch.visible) continue;                    // referenciado ou escondido: fica como está
+      if (!ch.isMesh) { groups.push(ch); walk(ch); continue; }
+      if (o !== g && ch.geometry === GEO && !ch.material.transparent && ch.renderOrder === 0 && ch.frustumCulled
+        && Object.keys(ch.userData).length === 0) move.push(ch);
+    }
+  })(g);
+  for (const m of move) {
+    _fsM.multiplyMatrices(_fsInv, m.matrixWorld).decompose(_fsP, _fsQ, _fsS);
+    _fsC.compose(_fsP, _fsQ, _fsS);
+    // escala torta + giro (cisalhamento) não cabe em posição/giro/escala: essa peça fica onde está
+    if (!_fsC.elements.every((x, i) => Math.abs(x - _fsM.elements[i]) <= 1e-5 * Math.max(1, Math.abs(x)))) continue;
+    m.position.copy(_fsP); m.quaternion.copy(_fsQ); m.scale.copy(_fsS);
+    m.parent.remove(m); g.add(m);
+  }
+  for (let i = groups.length - 1; i >= 0; i--) {                    // grupos que ficaram vazios saem (menos coisa pra percorrer)
+    const o = groups[i];
+    if (!o.children.length && o.parent) o.parent.remove(o);
+  }
+}
 // libera a memória de GPU das fileiras que saem da tela (importante no celular)
 function disposeTree(root) {
   root.traverse(o => {
@@ -823,8 +868,8 @@ function makeCyclist(limbs, wheels, ph) {
   for (const s of [-1, 1]) {
     const arm = box(p, 0.24, 0.06, 0.06, S, 0.22, 0.64, s * 0.12); arm.rotation.z = -0.5;
     const leg = new THREE.Group(); leg.position.set(-0.1, 0.56, s * 0.09); p.add(leg);
-    box(leg, 0.09, 0.22, 0.09, 0x1f2d4a, 0.04, -0.1, 0);
-    box(leg, 0.07, 0.2, 0.07, S, 0.08, -0.28, 0);
+    box(leg, 0.09, 0.22, 0.09, 0x1f2d4a, 0.04, -0.1, 0, false);   // perna do ciclista: a sombra da bike já cobre; sem ela, 1 draw call a menos no mapa de sombra
+    box(leg, 0.07, 0.2, 0.07, S, 0.08, -0.28, 0, false);
     box(leg, 0.12, 0.05, 0.08, 0xffffff, 0.1, -0.38, 0, false);
     limbs.push({ m: leg, ph: ph + (s > 0 ? 0 : Math.PI), amp: 0.6 });
   }
@@ -1777,6 +1822,7 @@ function createLane(r) {
     const train = bikes ? makeBikePlatoon() : makeTrain(); train.visible = false; g.add(train);
     lane.rail = { state: 'idle', t: rnd(6, 12), train, light: lightMat, dir: 1, x: 0, len: train.userData.len, bell: 0 };
   }
+  flattenStatic(g, lane);
   bakeTree(g);
   gen.prev = type; gen.force = undefined;
   rows.set(r, lane);
@@ -2914,7 +2960,14 @@ function update(dt) {
 // pra baixo sobra margem pra objetos altos/sombras que entram por baixo; pra cima, o que passa da borda não aparece
 function cullRows() {
   const c = -target.z, lo = c - rowsBelow / camera.zoom - 3, hi = c + rowsBelow / camera.zoom + 2;
-  for (const [r, lane] of rows) lane.g.visible = r >= lo && r <= hi;
+  // fora da tela a fileira sai do grafo da cena (não só some): o three.js recalcula a matriz de TODO objeto
+  // da cena a cada frame, visível ou não, e as fileiras guardadas fora da tela eram ~90% dos objetos
+  for (const [r, lane] of rows) {
+    const on = r >= lo && r <= hi;
+    if (lane.g.visible === on && (lane.g.parent === world) === on) continue;
+    lane.g.visible = on;
+    if (on) world.add(lane.g); else world.remove(lane.g);
+  }
 }
 function applyTier() {
   const t = TIERS[tier];
