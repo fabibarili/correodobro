@@ -2046,7 +2046,7 @@ function startGame() {
   drop = { t: 0 }; player.y = 6;                                    // abelha cai do céu na fase
   setTimeout(() => fadeEl.classList.remove('on'), 60);
 }
-menuEl.addEventListener('click', startIntro);   // toque em qualquer lugar do menu
+document.getElementById('play').addEventListener('click', e => { e.stopPropagation(); startIntro(); });   // só o botão COMEÇAR inicia o jogo
 
 // ---------- FTUE: ensina a virar (deslizar) e andar (tocar), depois sai da área de treino pra frente ----------
 const FTUE_ON = true;      // tutorial ligado (false desliga)
