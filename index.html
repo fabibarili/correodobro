@@ -2291,7 +2291,7 @@ endTap.addEventListener('click', e => {
   const b = e.target.closest('.eb'); if (!b || !endTap.classList.contains('show')) return;
   if (b.id === 'ebAgain') { leaveEnding(); setTimeout(() => { menuBlock = 0; startIntro(); }, 560); return; }   // volta pro menu e já começa de novo
   tone(784, .08, 'triangle', .04);
-  if (b.id === 'ebWa') window.open('https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT + ' ' + location.origin + location.pathname), '_blank', 'noopener');
+  if (b.id === 'ebWa') window.open('https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT + ' ' + 'https://www.ctgabrielfernando.com.br/beeatriz'), '_blank', 'noopener');
   else if (b.id === 'ebIg') window.open(CT_INSTAGRAM, '_blank', 'noopener');
 });
 const END_TEXT = 'Cada treino, cada conquista e cada pessoa que passa por aqui contribui para a construção da nossa história. É isso que nos torna #correodobro®!';
