@@ -443,15 +443,25 @@ const diff = r => Math.min(1, Math.max(0, r) / 200);
 // ---------- renderer / cena ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-// qualidade adaptativa: celular começa num nível mais leve e cai sozinho se o FPS não segurar
+// qualidade adaptativa: celular começa num nível mais leve e cai sozinho se o FPS não segurar.
+// Ordem do que se sacrifica quando o aparelho esquenta: nitidez é o que mais se nota (resolução baixa = imagem
+// embaçada), então ela vai por último. 1º a sombra fica simples (bordas duras, bem menos trabalho na GPU),
+// 2º o jogo trava em 30 quadros/s estáveis, e só então a resolução desce — nunca abaixo da tela (1×).
 const IS_MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const TIERS = [{ dpr: 2, sh: 2048 }, { dpr: 2, sh: 1024 }, { dpr: 1.75, sh: 1024 }, { dpr: 1.5, sh: 1024 }, { dpr: 1.25, sh: 1024 }, { dpr: 1.25, sh: 512 }, { dpr: 1, sh: 512 },
-  { dpr: 0.85, sh: 512 }, { dpr: 0.7, sh: 512 }];   // últimos degraus: só pra aparelho muito estrangulado nunca travar
-const LOW_HZ_TIER = 3;   // tela a 30 Hz (modo economia de energia do iPhone): começa daqui, com folga pra CPU/GPU reduzidas
+const TIERS = [
+  { dpr: 2, sh: 2048, soft: true },                 // computador
+  { dpr: 2, sh: 1024, soft: true },                 // celular começa aqui
+  { dpr: 2, sh: 1024, soft: false },                // sombra simples
+  { dpr: 2, sh: 1024, soft: false, fps30: true },   // + 30 quadros/s
+  { dpr: 1.75, sh: 1024, soft: false, fps30: true },
+  { dpr: 1.5, sh: 1024, soft: false, fps30: true },
+  { dpr: 1.25, sh: 1024, soft: false, fps30: true },
+  { dpr: 1, sh: 1024, soft: false, fps30: true }];  // último recurso: resolução da própria tela
+const LOW_HZ_TIER = 2;   // tela a 30 Hz (modo economia de energia do iPhone): começa daqui, com folga pra CPU/GPU reduzidas
 const TIER0 = IS_MOBILE ? 1 : 0;   // melhor degrau que o aparelho tenta (e pra onde pode voltar)
 let tier = TIER0;
 renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].dpr));
+renderer.shadowMap.type = TIERS[tier].soft ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 const app = document.getElementById('app');
 app.appendChild(renderer.domElement);
 
@@ -2976,6 +2986,13 @@ function applyTier() {
     sun.shadow.mapSize.set(t.sh, t.sh);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
+  const type = t.soft ? THREE.PCFShadowMap : THREE.BasicShadowMap;
+  if (renderer.shadowMap.type !== type) {                           // sombra suave <-> simples: os shaders mudam
+    renderer.shadowMap.type = type;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    const upd = o => { const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true; };
+    scene.traverse(upd); for (const l of rows.values()) l.g.traverse(upd);   // fileiras fora da tela também
+  }
   resize();
 }
 // FPS adaptativo: descobre o ritmo real da tela (120/60 Hz, ou 30 Hz no modo economia do iPhone — o Safari
@@ -2997,7 +3014,8 @@ function watchPerf(raw) {
   const slot = [1 / 120, 1 / 60, 1 / 30].find(v => med < v * 1.3) || 1 / 20;     // intervalo "normal" da tela
   const late = perf.iv.filter(v => v > slot * 1.6).length;                       // frames que perderam a vez
   perf.iv.length = 0;
-  const floor = slot >= 1 / 30 ? Math.max(TIER0, LOW_HZ_TIER) : TIER0;           // 30 Hz: alivia já, sem esperar engasgar
+  const lowHz = slot >= 1 / 30 && !TIERS[tier].fps30;                           // a 30 por escolha nossa não conta como tela lenta
+  const floor = lowHz ? Math.max(TIER0, LOW_HZ_TIER) : TIER0;                    // 30 Hz: alivia já, sem esperar engasgar
   let want = Math.max(tier, floor);
   if (late > 3 || slot > 1 / 30) {                                               // engasgando
     perf.good = 0;
@@ -3020,8 +3038,9 @@ function fpsMeter(now, raw) {
   if (now - fpsM.t < 500) return;
   const f = Math.round(fpsM.n * 1000 / (now - fpsM.t));
   fpsEl.textContent = `${f} fps · pior ${Math.round(fpsM.worst * 1000)} ms\nqualidade ${TIERS.length - 1 - tier}/${TIERS.length - 1} · ` +
-    `${renderer.getPixelRatio().toFixed(2)}x${perf.cap && perf.fast ? ' · trava 60' : ''}`;
-  fpsEl.style.color = f >= 55 || (f >= 28 && !perf.fast && fpsM.worst < 0.05) ? '#8f8' : f >= 40 ? '#fd5' : '#f77';
+    `${renderer.getPixelRatio().toFixed(2)}x${TIERS[tier].soft ? '' : ' · sombra simples'}` +
+    `${TIERS[tier].fps30 ? ' · trava 30' : perf.cap && perf.fast ? ' · trava 60' : ''}`;
+  fpsEl.style.color = f >= 55 || (f >= 28 && (!perf.fast || TIERS[tier].fps30) && fpsM.worst < 0.05) ? '#8f8' : f >= 40 ? '#fd5' : '#f77';
   fpsM.n = 0; fpsM.t = now; fpsM.worst = 0;
 }
 let lastRaf = performance.now();
@@ -3029,7 +3048,9 @@ function loop(now) {
   requestAnimationFrame(loop);
   const iv = now - lastRaf; lastRaf = now;                          // ritmo da tela (conta até os vsyncs pulados)
   if (iv > 0 && iv < 100) { perf.hz.push(iv); if (perf.hz.length >= 60) { perf.hz.sort((a, b) => a - b); perf.fast = perf.hz[30] < 9.5; perf.hz.length = 0; } }
-  if (perf.cap && perf.fast && now - last < 1000 / 60 - 3) return;   // trava em ~60: pula esse vsync (o tempo acumula no próximo)
+  // trava em ~60 (tela rápida) ou ~30 (degrau de calor): pula esse vsync (o tempo acumula no próximo)
+  const minIv = TIERS[tier].fps30 ? 1000 / 30 - 3 : perf.cap && perf.fast ? 1000 / 60 - 3 : 0;
+  if (minIv && now - last < minIv) return;
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(0.07, raw)); last = now;   // até 1 frame perdido a 30 Hz sem câmera lenta
   if (fpsEl) fpsMeter(now, raw);
   if (inMenu()) {
