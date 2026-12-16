@@ -173,19 +173,14 @@
   #play svg{flex:none;width:22px;height:24px}
   #play:active{transform:translateY(2px);filter:brightness(.92)}
   #play:focus-visible{outline:3px solid #fff;outline-offset:3px}
-  /* animação sutil: respira devagar e, de tempos em tempos, um brilho atravessa o botão */
+  /* animação sutil: respira devagar */
   #play{position:relative;overflow:hidden;animation:playIn .5s cubic-bezier(.3,1.5,.5,1) .5s both,playBreath 2.6s ease-in-out 1s infinite}
-  #play:after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;pointer-events:none;
-    background:linear-gradient(105deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 100%);
-    transform:translateX(-120%) skewX(-18deg);animation:playShine 4.2s ease-in-out 1.6s infinite}
   #play svg{animation:playNudge 2.6s ease-in-out 1s infinite}
   @keyframes playIn{0%{opacity:0;transform:translateY(16px) scale(.92)}100%{opacity:1;transform:none}}
-  @keyframes playBreath{0%,100%{transform:scale(1);box-shadow:0 4px 0 rgba(0,0,0,.3),0 0 0 rgba(251,191,36,0)}
-    50%{transform:scale(1.035);box-shadow:0 4px 0 rgba(0,0,0,.3),0 0 22px rgba(251,191,36,.45)}}
-  @keyframes playShine{0%,62%{transform:translateX(-120%) skewX(-18deg)}88%,100%{transform:translateX(320%) skewX(-18deg)}}
+  @keyframes playBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
   @keyframes playNudge{0%,100%{transform:translateX(0)}50%{transform:translateX(2px)}}
   #play:active{animation-play-state:paused}
-  @media (prefers-reduced-motion:reduce){#play,#play:after,#play svg{animation:none}}
+  @media (prefers-reduced-motion:reduce){#play,#play svg{animation:none}}
   @keyframes tapBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.96)}}
   body.menu #menu{cursor:pointer}
   #bubble{position:absolute;left:0;top:0;pointer-events:none;background:#fff;color:#1f1a14;
